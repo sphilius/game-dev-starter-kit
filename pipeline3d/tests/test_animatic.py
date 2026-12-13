@@ -114,13 +114,21 @@ class ReceiptTests(unittest.TestCase):
         failed = animatic.write_receipt(out, {"ok": False, "input_sha256": "abc", "video": None})
         self.assertTrue(failed.endswith("-failed.json"))
         self.assertIsNone(animatic.find_passing_receipt(out, "abc"))
-        passed = animatic.write_receipt(out, {"ok": True, "input_sha256": "abc", "video": video})
+        with open(video, "wb") as fh:
+            fh.write(b"video for abc")
+        digest = animatic.file_sha256(video)
+        os.remove(video)
+        passed = animatic.write_receipt(out, {"ok": True, "input_sha256": "abc", "video": video,
+                                              "video_sha256": digest})
         self.assertNotEqual(failed, passed)
         self.assertIsNone(animatic.find_passing_receipt(out, "abc"), "video is missing")
         with open(video, "wb") as fh:
-            fh.write(b"x")
+            fh.write(b"video for abc")
         self.assertEqual(animatic.find_passing_receipt(out, "abc")["receipt"], passed)
         self.assertIsNone(animatic.find_passing_receipt(out, "other"))
+        with open(video, "wb") as fh:      # a later run with other inputs overwrote review.mp4
+            fh.write(b"video for other inputs")
+        self.assertIsNone(animatic.find_passing_receipt(out, "abc"), "video belongs to another run")
         with open(passed, encoding="utf-8") as fh:
             self.assertTrue(json.load(fh)["ok"])
 

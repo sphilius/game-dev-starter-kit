@@ -224,8 +224,20 @@ def tool_version(cmd):
 
 # ---------------------------------------------------------------- receipts (no Blender needed)
 
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def find_passing_receipt(out_dir, digest):
-    """The newest passing receipt for these exact inputs whose video still exists, else None."""
+    """The newest passing receipt for these exact inputs whose video is still the one on disk.
+
+    review.mp4 is overwritten by every run, so the file existing is not enough: its bytes must
+    match what the receipt recorded, or it belongs to a later run with other inputs.
+    """
     folder = os.path.join(out_dir, "receipts")
     if not os.path.isdir(folder):
         return None
@@ -237,8 +249,9 @@ def find_passing_receipt(out_dir, digest):
                 receipt = json.load(fh)
         except (OSError, ValueError):
             continue
-        if receipt.get("ok") and receipt.get("input_sha256") == digest \
-                and os.path.exists(receipt.get("video") or ""):
+        video = receipt.get("video") or ""
+        if receipt.get("ok") and receipt.get("input_sha256") == digest and receipt.get("video_sha256") \
+                and os.path.exists(video) and file_sha256(video) == receipt["video_sha256"]:
             return receipt
     return None
 
@@ -333,8 +346,11 @@ def _render_shot(bpy, shot, plan, frames_dir, color):
     _clear(bpy)
     if not os.path.exists(shot["asset"]):
         raise ShotListError(f"shot '{shot['id']}': asset not found: {shot['asset']}")
-    _import(bpy, shot["asset"])
     scene = bpy.context.scene
+    # Before the import: the glTF importer converts clip times to frames at the scene's rate,
+    # and a factory-startup scene is 24 fps.
+    scene.render.fps, scene.render.fps_base = plan["fps"], 1.0
+    _import(bpy, shot["asset"])
     for obj in scene.objects:
         # Godot collision helpers (-colonly / -convcolonly) are invisible in game; hide them too
         if obj.name.split(".")[0].endswith(("-colonly", "-convcolonly")):
@@ -353,7 +369,6 @@ def _render_shot(bpy, shot, plan, frames_dir, color):
 
     width, height = plan["resolution"]
     scene.render.engine = 'BLENDER_WORKBENCH'
-    scene.render.fps = plan["fps"]
     scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = False
@@ -473,7 +488,7 @@ def main(config=None):
             shutil.rmtree(os.path.join(out_dir, "frames"), ignore_errors=True)
 
         total = sum(s["frames_shown"] for s in receipt["shots"])
-        receipt.update(ok=True, video=video, fps=plan["fps"], resolution=plan["resolution"],
+        receipt.update(ok=True, video=video, video_sha256=file_sha256(video), fps=plan["fps"], resolution=plan["resolution"],
                        frames_shown=total, duration_s=round(total / plan["fps"], 3))
         print(f"[animatic] {video}  ({receipt['duration_s']} s, {len(clips)} shots)")
     except Exception as exc:  # noqa: BLE001 - every failure gets a receipt, then is reported

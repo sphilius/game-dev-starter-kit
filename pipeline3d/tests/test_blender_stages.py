@@ -215,6 +215,20 @@ if shutil.which("ffmpeg") and shutil.which("ffprobe"):
     with open(shot_list, "w") as fh:
         json.dump(bad, fh)
     r4 = animatic({"shot_list": shot_list, "out_dir": anim_dir})
+    # A fresh Blender starts at 24 fps; the first shot must still be timed at the shot list's 30.
+    fresh_dir = os.path.join(OUT, "animatic_fresh")
+    os.makedirs(fresh_dir, exist_ok=True)
+    fresh_list = os.path.join(fresh_dir, "shots.json")
+    with open(fresh_list, "w") as fh:
+        json.dump({"name": "wolf_fresh", "fps": 30, "resolution": [160, 90], "shots": [
+            {"id": "idle", "asset": "../export/wolf.glb", "action": "wolf_idle"}]}, fh)
+    fresh = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "-P",
+                            os.path.join(SCRIPTS, "animatic.py"), "--", f"shot_list={fresh_list}",
+                            f"out_dir={fresh_dir}"], capture_output=True, text=True)
+    line = next((ln for ln in fresh.stdout.splitlines() if ln.startswith("PIPELINE_RESULT ")), "{}")
+    r5 = json.loads(line.replace("PIPELINE_RESULT ", "", 1))
+    check("animatic times the first shot at the shot list fps (idle 2.5 s = 76 frames)",
+          r5.get("ok") and r5["shots"][0]["frames_shown"] == 76, r5.get("shots") or fresh.stdout[-400:])
     check("animatic unknown clip fails with a receipt",
           not r4["ok"] and "wolf_moonwalk" in r4["error"] and r4["receipt"].endswith("-failed.json"), r4)
 else:
