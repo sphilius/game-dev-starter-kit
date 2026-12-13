@@ -13,6 +13,11 @@ Starter clips (names follow the Stefan 3D AI wolf example; rename with clip_pref
     walk    0.833 s loop  diagonal trot cycle
     attack  1.7 s   once  anticipation -> lunge -> bite contact at 1.3 s -> recover
     death   1.333 s once  stagger -> collapse onto side -> hold
+Optional clips (add them to CONFIG["clips"]):
+    run     0.5 s   loop  bounding gallop: front pair, then hind pair, spine flexing
+    bite    0.9 s   once  quick combat bite; length and contact frame come from bite_frames and
+                          bite_contact_frame, so it can match a game's attack timing
+    hurt    0.367 s once  flinch back from a hit, head and spine jerk, recover
 
 These are procedural first passes: good enough to wire gameplay, not final animation.
 Refine them in Blender (Graph Editor / NLA), replace them with video-mocap output, or
@@ -52,8 +57,10 @@ CONFIG = {
     "max_influences": 4,
     "fps": 30,
     "clip_prefix": "",            # e.g. "wolf_" -> wolf_idle, wolf_walk ...
-    "clips": ["idle", "walk", "attack", "death"],
-    "stride_deg": 24.0,           # upper-leg swing amplitude in the walk
+    "clips": ["idle", "walk", "attack", "death"],   # also available: run, bite, hurt
+    "stride_deg": 24.0,           # upper-leg swing amplitude in the walk (run uses 1.6x)
+    "bite_frames": 27,            # bite length at 30 fps; match the game's AttackData.duration
+    "bite_contact_frame": 14,     # jaw shuts here; put it inside the hitbox's active window
     "export_path": None,          # e.g. ~/game/export/wolf.glb
     "landmarks": {},              # overrides, see DEFAULT_LANDMARKS
     "volume_helpers": True,       # half-rotation helper bones at elbow, carpus, stifle, hock
@@ -527,6 +534,63 @@ def _clip_attack(t, n, cfg):
     }
 
 
+def _clip_run(t, n, cfg):
+    a = cfg["stride_deg"] * 1.6
+    ph = 2 * math.pi * t / n
+    pose = {}
+    # Bounding gallop: the front pair lands together, the hind pair half a cycle later,
+    # with a small lead between left and right so it doesn't read as a hop.
+    for side, lead in ((".L", 0.0), (".R", 0.35)):
+        f = ph + lead
+        h = ph + lead + math.pi
+        pose["upperarm" + side] = (a * math.sin(f), 0, 0)
+        pose["forearm" + side] = (-max(0.0, math.cos(f)) * a * 1.5, 0, 0)
+        pose["hand" + side] = (max(0.0, math.cos(f)) * a, 0, 0)
+        pose["thigh" + side] = (a * math.sin(h), 0, 0)
+        pose["shin" + side] = (max(0.0, math.cos(h)) * a * 1.3, 0, 0)
+        pose["hock" + side] = (-max(0.0, math.cos(h)) * a * 1.2, 0, 0)
+    flex = math.sin(ph)                       # spine curls as the legs gather, stretches as they reach
+    pose["pelvis"] = ((-4 * flex, 0, 0), (0, 0, 0.02 * math.sin(2 * ph)))
+    pose["spine_01"] = (5 * flex, 0, 0)
+    pose["spine_02"] = (6 * flex, 0, 0)
+    pose["spine_03"] = (4 * flex, 0, 0)
+    pose["neck_01"] = (-6 * flex, 0, 0)
+    pose["head"] = (-4 * flex, 0, 0)
+    pose["tail_01"] = (10 - 6 * flex, 0, 0)
+    pose["tail_02"] = (-4 * flex, 0, 0)
+    return pose
+
+
+def _clip_bite(t, n, cfg):
+    c = cfg["bite_contact_frame"]             # jaw shut, head furthest forward
+    antic = _ease((t - 1) / max(1, c - 7)) * (1 - _ease((t - (c - 6)) / 4))
+    lunge = _ease((t - (c - 6)) / 6) * (1 - _ease((t - (c + 2)) / max(1, n - c - 4)))
+    jaw = _ease((t - (c - 8)) / 4) * (1 - _ease((t - (c - 3)) / 3))   # wide open just before, shut at contact
+    return {
+        "pelvis": ((0, 0, 0), (0, 0.05 * lunge - 0.02 * antic, -0.03 * antic)),
+        "spine_01": (-4 * antic + 3 * lunge, 0, 0), "spine_03": (-6 * antic + 4 * lunge, 0, 0),
+        "neck_01": (10 * antic - 14 * lunge, 0, 0), "neck_02": (6 * antic - 10 * lunge, 0, 0),
+        "head": (8 * antic - 12 * lunge, 0, 0), "jaw": (-34 * jaw, 0, 0),
+        "thigh.L": (14 * antic - 8 * lunge, 0, 0), "thigh.R": (14 * antic - 8 * lunge, 0, 0),
+        "shin.L": (-18 * antic + 6 * lunge, 0, 0), "shin.R": (-18 * antic + 6 * lunge, 0, 0),
+        "upperarm.L": (-6 * antic + 16 * lunge, 0, 0), "upperarm.R": (-6 * antic + 12 * lunge, 0, 0),
+        "forearm.L": (-10 * antic, 0, 0), "forearm.R": (-10 * antic, 0, 0),
+        "tail_01": (10 * antic - 6 * lunge, 0, 0), "tail_02": (6 * antic, 0, 0),
+    }
+
+
+def _clip_hurt(t, n, cfg):
+    hit = _ease(t / 3) * (1 - _ease((t - 3) / (n - 3)))   # snaps back in 0.1 s, eases out by the end
+    return {
+        "pelvis": ((0, 0, 0), (0, -0.04 * hit, -0.02 * hit)),
+        "spine_02": (-5 * hit, 0, 4 * hit), "spine_03": (-6 * hit, 0, 3 * hit),
+        "neck_01": (14 * hit, 0, -6 * hit), "head": (16 * hit, 0, -8 * hit), "jaw": (-12 * hit, 0, 0),
+        "upperarm.L": (-10 * hit, 0, 0), "upperarm.R": (-8 * hit, 0, 0),
+        "thigh.L": (8 * hit, 0, 0), "thigh.R": (10 * hit, 0, 0),
+        "tail_01": (-14 * hit, 0, 0), "tail_02": (-8 * hit, 0, 0),
+    }
+
+
 def _clip_death(t, n, cfg, height):
     f = t                         # frame 0..40; collapse by frame 30, hold to 40
     stagger = _ease((f - 1) / 9) * (1 - _ease((f - 12) / 10))
@@ -551,6 +615,9 @@ CLIPS = {  # name -> (length in frames at 30 fps, loop, generator)
     "walk": (25, True, _clip_walk),
     "attack": (51, False, _clip_attack),
     "death": (40, False, None),       # needs height, bound in _make_clips
+    "run": (15, True, _clip_run),
+    "bite": (27, False, _clip_bite),   # length from cfg["bite_frames"], set in _make_clips
+    "hurt": (11, False, _clip_hurt),
 }
 
 
@@ -567,6 +634,8 @@ def _make_clips(arm, cfg, height, log):
             log.append(f"unknown clip {base}, skipped")
             continue
         n, loop, gen = CLIPS[base]
+        if base == "bite":
+            n = int(cfg["bite_frames"])
         if base == "death":
             gen = lambda t, n_, c: _clip_death(t, n_, c, height)
         name = cfg["clip_prefix"] + base
