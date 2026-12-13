@@ -135,6 +135,18 @@ First edit prompt (works on a copy):
 > leave every other shot as it is. Export a separate preview. Leave the original project and all
 > media unchanged, and list exactly what you changed.
 
+Run on the wolf cut over the MCP server, 2026-12-13 (FilmCraft 0.21.1, headless, Linux): one
+`command_run` did the edit, `clip.insertFrameHoldSegment` with the attack clip's id, `time` set to
+its last frame in ticks (254016000000 per second) and `seconds` 0.4. The cut went from 443 to 455
+frames, frames 401 to 413 were the last attack frame, and every other frame matched the first
+export. Three things to know:
+
+- The server does not save by itself. Copy the `.fcproj` first, open the copy with
+  `mcp --project copy.fcproj`, and end with `file.save`. Hash the original before and after.
+- Sequence markers do not ripple. The marker of every shot after the hold stays where it was
+  (death stayed on frame 402, the shot now starts on 414), so move them or ignore them.
+- Captions ripple, but the held frames get no caption (12 frames with none here).
+
 ## Karambit benchmark (from `2026-09-23-karambit-benchmark-runbook`)
 
 | Runbook step | Now |
