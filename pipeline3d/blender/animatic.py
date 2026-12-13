@@ -18,9 +18,22 @@ Per shot: `view` is one of VIEWS, `frames` ([start, end], inclusive) defaults to
 own range, and `loops` repeats it. A looped pass drops its last frame, because a looping clip's
 last frame repeats its first and a game engine shows that pose once.
 
-Outputs in out_dir: review.mp4, shots/<id>.mp4, frames/<id>/NNNN.png and one receipt per run
-under receipts/ (written for failures too). A run whose shot list and assets are unchanged
-since a passing receipt is skipped; pass force=true to render again.
+Outputs in out_dir:
+    review.mp4            every shot, labelled with its caption and clip frame number
+    clean.mp4, shots/     the same cut and its shots without labels, for an editor
+    review.fcpxml         the cut as an FCPXML 1.9 timeline over shots/, one marker per shot
+    captions.srt          the captions, timed to the shots
+    timeline.json         the timed data the three files above are written from
+    filmcraft_prompt.txt  a first, read-only prompt for an agent driving the FilmCraft editor
+    frames/<id>/NNNN.png  the rendered frames
+    receipts/             one receipt per run, written for failures too
+A run whose shot list and assets are unchanged since a passing receipt is skipped; pass
+force=true to render again.
+
+FCPXML holds absolute file paths. After moving or copying out_dir, rewrite it without
+rendering (plain Python is enough, Blender is not needed):
+
+    python3 pipeline3d/blender/animatic.py relink=/new/place/wolf_review
 
 Nothing here calls a paid service. Needs `ffmpeg` on PATH (or ffmpeg=/path/to/ffmpeg).
 """
@@ -32,6 +45,8 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
+from xml.etree import ElementTree as ET
 
 CONFIG = {
     "shot_list": None,             # path to the shot list JSON (required)
@@ -41,6 +56,7 @@ CONFIG = {
     "color": "MATERIAL",           # Workbench colour: MATERIAL | TEXTURE | SINGLE | OBJECT
     "force": False,                # render even when a passing receipt matches the inputs
     "keep_frames": True,           # keep the PNG frames next to the video
+    "relink": None,                # an existing out_dir: rewrite review.fcpxml for where it is now
 }
 
 # View directions: the camera looks FROM this vector toward the subject. Blender front = -Y.
@@ -220,6 +236,123 @@ def tool_version(cmd):
         return out.splitlines()[0].strip() if out else None
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+# ---------------------------------------------------------------- timeline files (no Blender needed)
+
+TIMELINE_FILE = "timeline.json"
+FCPXML_FILE = "review.fcpxml"
+CAPTIONS_FILE = "captions.srt"
+PROMPT_FILE = "filmcraft_prompt.txt"
+
+
+def build_timeline(plan, shots):
+    """Timed data for the cut. `shots` are the receipt rows; clip paths are kept relative so
+    the folder can move and be relinked."""
+    rows, start = [], 0
+    for shot, row in zip(plan["shots"], shots):
+        rows.append({"id": shot["id"], "caption": shot["caption"], "asset": row["asset"],
+                     "action": shot["action"], "view": shot["view"], "loops": shot["loops"],
+                     "clip": f"shots/{shot['id']}.mp4", "clip_frames": row["frames"],
+                     "start": start, "frames": row["frames_shown"]})
+        start += row["frames_shown"]
+    return {"name": plan["name"], "fps": plan["fps"], "resolution": plan["resolution"],
+            "frames": start, "duration_s": round(start / plan["fps"], 3), "shots": rows}
+
+
+def srt_stamp(frame, fps):
+    ms = round(frame * 1000 / fps)
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def srt_text(timeline):
+    """One cue per shot, cut on the shot's first and last frame."""
+    fps, cues = timeline["fps"], []
+    for shot in timeline["shots"]:
+        if not shot["caption"]:
+            continue
+        cues.append(f"{len(cues) + 1}\n{srt_stamp(shot['start'], fps)} --> "
+                    f"{srt_stamp(shot['start'] + shot['frames'], fps)}\n{shot['caption']}\n")
+    return "\n".join(cues)
+
+
+def fcpxml_tree(timeline, out_dir):
+    """The cut as FCPXML 1.9: one clip per shot on the spine, a marker on each naming the shot.
+
+    Media is referenced by absolute file URI, as the format requires; see relink().
+    """
+    fps = timeline["fps"]
+    width, height = timeline["resolution"]
+
+    def t(frames):
+        return f"{frames}/{fps}s"
+
+    root = ET.Element("fcpxml", version="1.9")
+    resources = ET.SubElement(root, "resources")
+    ET.SubElement(resources, "format", id="r1", name="FFVideoFormatRateUndefined",
+                  width=str(width), height=str(height), frameDuration=f"1/{fps}s")
+    event = ET.SubElement(ET.SubElement(root, "library"), "event", name="Animation review")
+    project = ET.SubElement(event, "project", name=timeline["name"])
+    sequence = ET.SubElement(project, "sequence", format="r1", duration=t(timeline["frames"]),
+                             tcStart="0s", tcFormat="NDF")
+    spine = ET.SubElement(sequence, "spine")
+    for i, shot in enumerate(timeline["shots"]):
+        rid = f"r{i + 2}"
+        name = os.path.basename(shot["clip"])
+        asset = ET.SubElement(resources, "asset", id=rid, name=name, start="0s",
+                              duration=t(shot["frames"]), hasVideo="1", format="r1")
+        ET.SubElement(asset, "media-rep", kind="original-media",
+                      src=Path(os.path.join(out_dir, shot["clip"])).resolve().as_uri())
+        clip = ET.SubElement(spine, "asset-clip", ref=rid, name=shot["id"], offset=t(shot["start"]),
+                             start="0s", duration=t(shot["frames"]))
+        ET.SubElement(clip, "marker", start="0s", duration=t(1),
+                      value=" | ".join(v for v in (shot["id"], shot["caption"]) if v))
+    return ET.ElementTree(root)
+
+
+def filmcraft_prompt(timeline):
+    """A first prompt for an agent on the FilmCraft MCP: look, compare, change nothing."""
+    width, height = timeline["resolution"]
+    return (
+        "Use the FilmCraft MCP connection. Import review.fcpxml from this folder into a new project, "
+        "or inspect the active sequence if it is already open, without changing anything else. "
+        f"Check {width} x {height} at {timeline['fps']} fps, duration {timeline['frames']} frames, "
+        f"{len(timeline['shots'])} picture clips and no audio. Compare the cut points against "
+        "timeline.json (each shot's start and frames). Report offline media, any differences and "
+        "whether the shot markers survived. If a tool is missing, stop and name the exact missing "
+        "capability. Do not change preferences, publish, or overwrite media.\n")
+
+
+def write_timeline_files(out_dir, timeline):
+    """Write timeline.json and everything derived from it. Returns their paths."""
+    paths = {k: os.path.join(out_dir, v) for k, v in
+             (("timeline", TIMELINE_FILE), ("fcpxml", FCPXML_FILE),
+              ("captions", CAPTIONS_FILE), ("filmcraft_prompt", PROMPT_FILE))}
+    with open(paths["timeline"], "w", encoding="utf-8") as fh:
+        json.dump(timeline, fh, indent=1)
+    fcpxml_tree(timeline, out_dir).write(paths["fcpxml"], encoding="utf-8", xml_declaration=True)
+    with open(paths["captions"], "w", encoding="utf-8") as fh:
+        fh.write(srt_text(timeline))
+    with open(paths["filmcraft_prompt"], "w", encoding="utf-8") as fh:
+        fh.write(filmcraft_prompt(timeline))
+    return paths
+
+
+def relink(out_dir):
+    """Rewrite review.fcpxml for where out_dir is now. Renders nothing."""
+    out_dir = os.path.abspath(os.path.expanduser(out_dir))
+    path = os.path.join(out_dir, TIMELINE_FILE)
+    if not os.path.exists(path):
+        return {"ok": False, "error": f"no {TIMELINE_FILE} in {out_dir}; run the animatic there first"}
+    with open(path, encoding="utf-8") as fh:
+        timeline = json.load(fh)
+    missing = [s["clip"] for s in timeline["shots"] if not os.path.exists(os.path.join(out_dir, s["clip"]))]
+    if missing:
+        return {"ok": False, "error": f"clips missing from {out_dir}: {missing}"}
+    fcpxml = os.path.join(out_dir, FCPXML_FILE)
+    fcpxml_tree(timeline, out_dir).write(fcpxml, encoding="utf-8", xml_declaration=True)
+    print(f"[animatic] relinked {fcpxml} ({len(timeline['shots'])} clips)")
+    return {"ok": True, "relinked": True, "fcpxml": fcpxml, "clips": len(timeline["shots"])}
 
 
 # ---------------------------------------------------------------- receipts (no Blender needed)
@@ -423,6 +556,11 @@ def _render_shot(bpy, shot, plan, frames_dir, color):
 def main(config=None):
     c = dict(CONFIG)
     c.update(config or {})
+    if c.get("relink"):
+        result = relink(c["relink"])
+        if not result["ok"]:
+            print("[animatic] FAILED:", result["error"])
+        return result
     began = time.time()
     receipt = {"ok": False, "stage": "animatic", "paid_calls": 0, "shot_list": None,
                "input_sha256": None, "video": None, "shots": [],
@@ -442,7 +580,7 @@ def main(config=None):
         receipt["input_sha256"] = digest = input_hash(plan)
 
         previous = None if c.get("force") else find_passing_receipt(out_dir, digest)
-        if previous:
+        if previous and all(os.path.exists(previous.get(k) or "") for k in ("clean", "timeline", "fcpxml")):
             print(f"[animatic] inputs unchanged since {previous['receipt']}; skipped (force=true renders again)")
             return dict(previous, skipped=True)
 
@@ -457,8 +595,10 @@ def main(config=None):
             print("[animatic] no label font found; the video will have no captions (pass font=/path/to.ttf)")
 
         shots_dir = os.path.join(out_dir, "shots")
+        labelled_dir = os.path.join(out_dir, "labelled")
         os.makedirs(shots_dir, exist_ok=True)
-        clips = []
+        os.makedirs(labelled_dir, exist_ok=True)
+        clips, labelled = [], []
         for shot in plan["shots"]:
             frames_dir = os.path.join(out_dir, "frames", shot["id"])
             shutil.rmtree(frames_dir, ignore_errors=True)
@@ -466,10 +606,14 @@ def main(config=None):
             caption_file = os.path.join(frames_dir, "caption.txt")
             with open(caption_file, "w", encoding="utf-8") as fh:
                 fh.write(shot["caption"])
-            clip = os.path.join(shots_dir, shot["id"] + ".mp4")
-            _run(shot_command(ffmpeg, os.path.join(frames_dir, "%04d.png"), timing["start"], timing["rendered"],
-                              shot["loops"], plan["fps"], clip, caption_file, font))
+            pattern = os.path.join(frames_dir, "%04d.png")
+            clip = os.path.join(shots_dir, shot["id"] + ".mp4")          # clean, for the editor
+            _run(shot_command(ffmpeg, pattern, timing["start"], timing["rendered"],
+                              shot["loops"], plan["fps"], clip))
             clips.append(clip)
+            labelled.append(os.path.join(labelled_dir, shot["id"] + ".mp4"))
+            _run(shot_command(ffmpeg, pattern, timing["start"], timing["rendered"],
+                              shot["loops"], plan["fps"], labelled[-1], caption_file, font))
             receipt["shots"].append({"id": shot["id"], "asset": os.path.basename(shot["asset"]),
                                      "action": shot["action"], "view": shot["view"], "loops": shot["loops"],
                                      "frames": [timing["start"], timing["end"]],
@@ -478,12 +622,15 @@ def main(config=None):
             print(f"[animatic] {shot['id']}: frames {timing['start']}-{timing['end']} x{shot['loops']}"
                   f" -> {timing['shown']} frames")
 
-        list_file = os.path.join(shots_dir, "concat.txt")
-        with open(list_file, "w", encoding="utf-8") as fh:
-            for clip in clips:
-                fh.write("file '" + clip.replace("\\", "/").replace("'", "'\\''") + "'\n")
         video = os.path.join(out_dir, "review.mp4")
-        _run(concat_command(ffmpeg, list_file, video))
+        clean = os.path.join(out_dir, "clean.mp4")
+        for parts, target in ((labelled, video), (clips, clean)):
+            list_file = os.path.join(os.path.dirname(parts[0]), "concat.txt")
+            with open(list_file, "w", encoding="utf-8") as fh:
+                for part in parts:
+                    fh.write("file '" + part.replace("\\", "/").replace("'", "'\\''") + "'\n")
+            _run(concat_command(ffmpeg, list_file, target))
+        receipt.update(write_timeline_files(out_dir, build_timeline(plan, receipt["shots"])), clean=clean)
         if not c.get("keep_frames"):
             shutil.rmtree(os.path.join(out_dir, "frames"), ignore_errors=True)
 
@@ -504,8 +651,19 @@ def main(config=None):
     return receipt
 
 
+def _under_blender():
+    try:
+        import bpy  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def _parse_cli(cfg):
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--" in sys.argv:
+        argv = sys.argv[sys.argv.index("--") + 1:]
+    else:   # plain `python3 animatic.py relink=...`; under Blender every option follows "--"
+        argv = [] if "bpy" in sys.modules or _under_blender() else sys.argv[1:]
     i = 0
     while i < len(argv):
         if argv[i] == "--config":

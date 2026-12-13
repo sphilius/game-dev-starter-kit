@@ -147,6 +147,79 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(result["paid_calls"], 0)
 
 
+class TimelineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.out = os.path.join(self.tmp.name, "wolf review")     # a space: URIs must escape it
+        os.makedirs(os.path.join(self.out, "shots"))
+        shot_plan = animatic.validate_shot_list({"name": "wolf_review", "fps": 30, "resolution": [960, 540], "shots": [
+            {"id": "idle_side", "asset": "wolf.glb", "action": "idle", "loops": 2, "caption": "Idle & side <2 loops>"},
+            {"id": "walk_front", "asset": "wolf.glb", "action": "walk", "view": "front", "caption": ""}]})
+        rows = [{"asset": "wolf.glb", "frames": [0, 74], "frames_shown": 150},
+                {"asset": "wolf.glb", "frames": [0, 25], "frames_shown": 26}]
+        self.timeline = animatic.build_timeline(shot_plan, rows)
+        for shot in self.timeline["shots"]:
+            with open(os.path.join(self.out, shot["clip"]), "wb") as fh:
+                fh.write(b"mp4")
+
+    def test_timeline_is_contiguous_and_relative(self):
+        t = self.timeline
+        self.assertEqual((t["frames"], t["duration_s"]), (176, 5.867))
+        self.assertEqual([(s["start"], s["frames"]) for s in t["shots"]], [(0, 150), (150, 26)])
+        self.assertEqual(t["shots"][0]["clip"], "shots/idle_side.mp4")
+
+    def test_srt_cues_follow_the_cut(self):
+        self.assertEqual(animatic.srt_stamp(150, 30), "00:00:05,000")
+        self.assertEqual(animatic.srt_stamp(1, 24), "00:00:00,042")
+        self.assertEqual(animatic.srt_stamp(30 * 3661, 30), "01:01:01,000")
+        text = animatic.srt_text(self.timeline)
+        self.assertEqual(text, "1\n00:00:00,000 --> 00:00:05,000\nIdle & side <2 loops>\n")
+
+    def test_fcpxml_matches_the_timeline(self):
+        import xml.etree.ElementTree as ET
+        from urllib.parse import unquote, urlparse
+        paths = animatic.write_timeline_files(self.out, self.timeline)
+        root = ET.parse(paths["fcpxml"]).getroot()
+        self.assertEqual(root.get("version"), "1.9")
+        fmt = root.find("resources/format")
+        self.assertEqual((fmt.get("width"), fmt.get("height"), fmt.get("frameDuration")), ("960", "540", "1/30s"))
+        self.assertEqual(root.find(".//sequence").get("duration"), "176/30s")
+        clips = root.findall(".//spine/asset-clip")
+        self.assertEqual([(c.get("offset"), c.get("duration")) for c in clips], [("0/30s", "150/30s"), ("150/30s", "26/30s")])
+        self.assertEqual([c.find("marker").get("value") for c in clips],
+                         ["idle_side | Idle & side <2 loops>", "walk_front"])
+        assets = {a.get("id"): a for a in root.findall("resources/asset")}
+        for clip in clips:
+            src = assets[clip.get("ref")].find("media-rep").get("src")
+            self.assertTrue(src.startswith("file:///"))
+            self.assertTrue(os.path.exists(unquote(urlparse(src).path)), src)
+        with open(paths["timeline"], encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), self.timeline)
+        with open(paths["filmcraft_prompt"], encoding="utf-8") as fh:
+            prompt = fh.read()
+        self.assertIn("960 x 540 at 30 fps, duration 176 frames, 2 picture clips", prompt)
+
+    def test_relink_points_at_the_new_folder(self):
+        import shutil
+        import xml.etree.ElementTree as ET
+        animatic.write_timeline_files(self.out, self.timeline)
+        moved = os.path.join(self.tmp.name, "moved")
+        shutil.move(self.out, moved)
+        result = animatic.main({"relink": moved})
+        self.assertTrue(result["ok"], result)
+        srcs = [m.get("src") for m in ET.parse(result["fcpxml"]).getroot().iter("media-rep")]
+        self.assertTrue(all("/moved/shots/" in s for s in srcs), srcs)
+
+    def test_relink_reports_missing_clips_and_missing_timeline(self):
+        animatic.write_timeline_files(self.out, self.timeline)
+        os.remove(os.path.join(self.out, "shots", "walk_front.mp4"))
+        result = animatic.relink(self.out)
+        self.assertFalse(result["ok"])
+        self.assertIn("walk_front.mp4", result["error"])
+        self.assertIn("timeline.json", animatic.relink(self.tmp.name)["error"])
+
+
 class CommandTests(unittest.TestCase):
     def test_plain_shot_has_no_loop_filter(self):
         cmd = animatic.shot_command("ffmpeg", "/f/%04d.png", 0, 25, 1, 30, "/o/a.mp4")

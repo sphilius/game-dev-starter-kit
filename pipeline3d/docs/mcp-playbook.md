@@ -83,6 +83,48 @@ After you download the clips:
 > and summarise errors and warnings per asset. Suggest fixes in pipeline terms (which script
 > and which CONFIG value).
 
+### 7. Review the cut in FilmCraft (optional)
+
+`animatic.py` writes an editor handoff next to `review.mp4`: `review.fcpxml` (FCPXML 1.9, one clip
+and one marker per shot), unlabelled `shots/*.mp4` and `clean.mp4`, `captions.srt` and
+`timeline.json`. [FilmCraft](https://github.com/storytold/filmcraft) imports FCPXML 1.9 to 1.11 and
+has its own MCP server, so an agent can open the cut and try edits.
+
+> **Not yet run against FilmCraft.** The FCPXML is checked by tests and reads correctly in
+> OpenTimelineIO (cut points and markers), but nobody has imported it into FilmCraft itself. Treat
+> the first import as the test.
+
+Setup, from FilmCraft's own agent docs (`docs/agents.md` upstream; check them, FilmCraft is alpha):
+
+```bash
+# No window needed. Register the headless server with Claude Code for this project only:
+claude mcp add --scope local filmcraft -- /usr/bin/filmcraft-cli mcp --headless
+# Windows: %LOCALAPPDATA%\Programs\ArtCraft\FilmCraft\filmcraft-cli.exe
+# To drive an open window instead, drop --headless and turn on
+# Settings > AI Integrations > "Let AI agents use this window". Turn it off again afterwards.
+```
+
+FilmCraft's server is **not confined to a folder**: it can read and write anything your user can.
+Prefer a throwaway machine or container, and keep window access off outside editing sessions.
+
+If the output folder moved since it was rendered, fix the media paths first:
+`python3 pipeline3d/blender/animatic.py relink=/path/to/out_dir`.
+
+First prompt (read-only). `animatic.py` writes it with this run's numbers to `filmcraft_prompt.txt`:
+
+> Use the FilmCraft MCP connection. Import review.fcpxml from this folder into a new project,
+> without changing anything else. Check the size, frame rate, duration in frames and clip count
+> against timeline.json, and compare every cut point. Report offline media, any differences and
+> whether the shot markers survived. If a tool is missing, stop and name the exact missing
+> capability. Do not change preferences, publish, or overwrite media.
+
+First edit prompt (works on a copy):
+
+> Work on a new copy of the project only. If you cannot save a separate copy, stop. Make an
+> alternate cut that holds on the attack shot for 12 more frames by repeating its last frame, and
+> leave every other shot as it is. Export a separate preview. Leave the original project and all
+> media unchanged, and list exactly what you changed.
+
 ## Karambit benchmark (from `2026-09-23-karambit-benchmark-runbook`)
 
 | Runbook step | Now |

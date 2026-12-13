@@ -51,7 +51,7 @@ Everything is plain Python and GDScript: **Blender 4.2+**, **Godot 4.3+**, and *
 | `export_for_godot.py` | export | GLB, +Y up, clips start at t = 0, `-convcolonly` / `-colonly` collision helpers, copy into the Godot project |
 | `bend_test.py` | QA | bends every leg joint to 90° and measures how much thickness the skin keeps (worst-decile retention ≥ 0.85) and whether any joint folds like a hinge. Runs automatically after the forge `quadruped` rig; `render_dir=` renders the bent legs |
 | `render_preview.py` | QA | orthographic front/side/back/¾ PNGs, optionally posed on a clip frame, without a viewport |
-| `animatic.py` | QA | shot list JSON → one `review.mp4` of clips in motion (Workbench + FFmpeg), each shot labelled with its caption and frame number. Writes a receipt per run, failures included, and skips a run whose inputs have not changed. See [Review an animation in motion](#review-an-animation-in-motion) |
+| `animatic.py` | QA | shot list JSON → one `review.mp4` of clips in motion (Workbench + FFmpeg), each shot labelled with its caption and frame number, plus an editor handoff (FCPXML timeline with markers, clean clips, SRT captions). Writes a receipt per run, failures included, and skips a run whose inputs have not changed. See [Review an animation in motion](#review-an-animation-in-motion) |
 
 Three ways to run any of them:
 
@@ -72,7 +72,8 @@ joins them into one video. It needs `ffmpeg` on PATH and calls no paid service.
 cp my_wolf.glb pipeline3d/animatics/wolf.glb     # asset paths are relative to the shot list
 blender -b --factory-startup -P pipeline3d/blender/animatic.py -- \
     shot_list=pipeline3d/animatics/wolf_review.json out_dir=/tmp/wolf_review
-# -> /tmp/wolf_review/review.mp4, shots/<id>.mp4, frames/<id>/NNNN.png, receipts/*.json
+# -> /tmp/wolf_review/review.mp4 (labelled), clean.mp4, shots/<id>.mp4, review.fcpxml,
+#    captions.srt, timeline.json, frames/<id>/NNNN.png, receipts/*.json
 ```
 
 A shot is `{"id", "asset", "action", "view", "loops", "frames", "caption"}`; only `id`, `asset` and
@@ -80,6 +81,12 @@ A shot is `{"id", "asset", "action", "view", "loops", "frames", "caption"}`; onl
 (`[start, end]`) defaults to the clip's own range. `loops` repeats it, and each pass drops its last
 frame because a looping clip's last frame repeats its first. The number in the top right corner is
 the clip frame, so feedback can say "walk, side, frame 12".
+
+The same run writes an editor handoff: `review.fcpxml` (FCPXML 1.9, one clip and one marker per
+shot), unlabelled `shots/*.mp4` and `clean.mp4`, `captions.srt`, and `timeline.json`, which the
+others are written from. FCPXML stores absolute paths, so after moving the folder run
+`python3 pipeline3d/blender/animatic.py relink=/new/place` (no Blender needed). Opening the cut in
+the FilmCraft editor over its MCP server is in the [MCP playbook](docs/mcp-playbook.md#7-review-the-cut-in-filmcraft-optional).
 
 Every run leaves a receipt in `receipts/` named `<time>-<input hash>-ok.json` or `-failed.json`.
 The hash covers the shot list and the bytes of each asset, so a run with unchanged inputs and a

@@ -205,6 +205,22 @@ if shutil.which("ffmpeg") and shutil.which("ffprobe"):
           (int(stream["nb_read_frames"]), stream["width"], stream["height"], stream["r_frame_rate"])
           == (60, 320, 180, "30/1"), stream)
     check("animatic receipt on disk", os.path.exists(r["receipt"]) and r["paid_calls"] == 0, r["receipt"])
+    from xml.etree import ElementTree as ET  # noqa: E402
+    xml_clips = ET.parse(r["fcpxml"]).getroot().findall(".//spine/asset-clip")
+    check("animatic FCPXML cut matches the video",
+          [(c.get("offset"), c.get("duration")) for c in xml_clips] == [("0/30s", "50/30s"), ("50/30s", "10/30s")],
+          [(c.get("offset"), c.get("duration")) for c in xml_clips])
+    counts = []
+    for name in ["clean.mp4", "shots/walk_side.mp4", "shots/idle_front.mp4"]:
+        pr = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                             "stream=nb_read_frames", "-of", "csv=p=0", os.path.join(anim_dir, name)],
+                            capture_output=True, text=True, check=True)
+        counts.append(int(pr.stdout.strip().strip(",")))
+    check("animatic clean cut and clips have the timeline's frames", counts == [60, 50, 10], counts)
+    with open(r["captions"]) as fh:
+        srt = fh.read()
+    check("animatic captions timed to the shots",
+          "00:00:00,000 --> 00:00:01,667" in srt and "00:00:01,667 --> 00:00:02,000" in srt, srt)
     r2 = animatic({"shot_list": shot_list, "out_dir": anim_dir})
     check("animatic unchanged inputs are skipped", r2.get("skipped") is True and r2["receipt"] == r["receipt"], r2)
     r3 = animatic({"shot_list": shot_list, "out_dir": anim_dir, "force": True})
