@@ -314,7 +314,8 @@ def filmcraft_prompt(timeline):
     """A first prompt for an agent on the FilmCraft MCP: look, compare, change nothing."""
     width, height = timeline["resolution"]
     return (
-        "Use the FilmCraft MCP connection. Import review.fcpxml from this folder into a new project, "
+        "Use the FilmCraft MCP connection. Import review.fcpxml from this folder into a new project "
+        "(command file.import with its absolute path), "
         "or inspect the active sequence if it is already open, without changing anything else. "
         f"Check {width} x {height} at {timeline['fps']} fps, duration {timeline['frames']} frames, "
         f"{len(timeline['shots'])} picture clips and no audio. Compare the cut points against "

@@ -90,9 +90,19 @@ and one marker per shot), unlabelled `shots/*.mp4` and `clean.mp4`, `captions.sr
 `timeline.json`. [FilmCraft](https://github.com/storytold/filmcraft) imports FCPXML 1.9 to 1.11 and
 has its own MCP server, so an agent can open the cut and try edits.
 
-> **Not yet run against FilmCraft.** The FCPXML is checked by tests and reads correctly in
-> OpenTimelineIO (cut points and markers), but nobody has imported it into FilmCraft itself. Treat
-> the first import as the test.
+Checked on 2026-12-13 against FilmCraft 0.21.1 built from source on Linux, no window: the wolf
+review imported with all 5 clips linked and none offline, the sequence came in at the shot list's
+size, frame rate and length, every cut point and marker matched `timeline.json`, `captions.srt`
+imported as 5 captions, and FilmCraft's own export had the same frame count. FilmCraft is alpha, so
+check again after an upgrade. The same check from a shell:
+
+```bash
+FC=/path/to/filmcraft-cli        # cargo build --release -p filmcraft-cli, or a release build
+$FC --save-as cut.fcproj exec file.import 'paths=["/abs/out_dir/review.fcpxml"]'   # linkedMedia, offlineMedia
+$FC --project cut.fcproj inspect sequence          # durationFrames, items[].endFrame, markers[]
+$FC --project cut.fcproj --save exec captions.import path=/abs/out_dir/captions.srt
+$FC --project cut.fcproj export /abs/out_dir/from_filmcraft.mp4
+```
 
 Setup, from FilmCraft's own agent docs (`docs/agents.md` upstream; check them, FilmCraft is alpha):
 
