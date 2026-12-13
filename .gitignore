@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 pipeline3d/requests/
 pipeline3d/uploads/
+pipeline3d/animatics/*.glb

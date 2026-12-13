@@ -7,6 +7,7 @@ Produces, in out_dir:
     fixtures/        quadruped_raw.glb, humanoid_raw.glb
     export/          character.glb, karambit.glb, wolf.glb, wolf_geared.glb, wolf_merged.glb, crate.glb
     previews/        PNG renders of the results
+    animatic/        review.mp4, per-shot clips and receipts (when ffmpeg is installed)
 and exits non-zero on the first failed check.
 """
 
@@ -178,6 +179,46 @@ bpy.context.object.name = "Crate"
 r = stage("export_for_godot")["main"]({"export_path": os.path.join(EXPORT, "crate.glb"), "collision": "convex"})
 results["export"] = r
 check("prop exported with collision helper", r["collision_helpers"] == ["Crate-convcolonly"], r)
+
+# --- 9. animatic: shot list -> review.mp4 with a receipt (needs ffmpeg; skipped without it)
+import shutil  # noqa: E402
+if shutil.which("ffmpeg") and shutil.which("ffprobe"):
+    anim_dir = os.path.join(OUT, "animatic")
+    os.makedirs(anim_dir, exist_ok=True)
+    shot_list = os.path.join(anim_dir, "shots.json")
+    with open(shot_list, "w") as fh:
+        json.dump({"name": "wolf_test", "fps": 30, "resolution": [320, 180], "shots": [
+            {"id": "walk_side", "asset": "../export/wolf.glb", "action": "wolf_walk", "view": "side", "loops": 2},
+            {"id": "idle_front", "asset": "../export/wolf.glb", "action": "wolf_idle", "view": "front",
+             "frames": [1, 10], "caption": "Idle: front, it's 10 frames"}]}, fh)
+    animatic = stage("animatic")["main"]
+    r = animatic({"shot_list": shot_list, "out_dir": anim_dir})
+    results["animatic"] = r
+    check("animatic ok", r["ok"], r.get("error", ""))
+    shown = [s["frames_shown"] for s in r["shots"]]
+    check("animatic loop drops the repeated frame", shown == [50, 10], shown)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                            "stream=nb_read_frames,width,height,r_frame_rate", "-of", "json", r["video"]],
+                           capture_output=True, text=True, check=True)
+    stream = json.loads(probe.stdout)["streams"][0]
+    check("animatic video matches the shot list",
+          (int(stream["nb_read_frames"]), stream["width"], stream["height"], stream["r_frame_rate"])
+          == (60, 320, 180, "30/1"), stream)
+    check("animatic receipt on disk", os.path.exists(r["receipt"]) and r["paid_calls"] == 0, r["receipt"])
+    r2 = animatic({"shot_list": shot_list, "out_dir": anim_dir})
+    check("animatic unchanged inputs are skipped", r2.get("skipped") is True and r2["receipt"] == r["receipt"], r2)
+    r3 = animatic({"shot_list": shot_list, "out_dir": anim_dir, "force": True})
+    check("animatic force renders again", r3["ok"] and not r3.get("skipped") and r3["receipt"] != r["receipt"])
+    with open(shot_list) as fh:
+        bad = json.load(fh)
+    bad["shots"][0]["action"] = "wolf_moonwalk"
+    with open(shot_list, "w") as fh:
+        json.dump(bad, fh)
+    r4 = animatic({"shot_list": shot_list, "out_dir": anim_dir})
+    check("animatic unknown clip fails with a receipt",
+          not r4["ok"] and "wolf_moonwalk" in r4["error"] and r4["receipt"].endswith("-failed.json"), r4)
+else:
+    print("[test] SKIP animatic (ffmpeg/ffprobe not on PATH)")
 
 # --- previews for human/agent review
 clear()
