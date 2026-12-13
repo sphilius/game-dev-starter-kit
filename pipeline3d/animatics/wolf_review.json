@@ -1,0 +1,12 @@
+{
+  "name": "wolf_review",
+  "fps": 30,
+  "resolution": [960, 540],
+  "shots": [
+    {"id": "idle_side", "asset": "wolf.glb", "action": "idle", "view": "side", "loops": 2, "caption": "Idle, side, 2 loops"},
+    {"id": "walk_side", "asset": "wolf.glb", "action": "walk", "view": "side", "loops": 4, "caption": "Walk, side, 4 loops"},
+    {"id": "walk_front", "asset": "wolf.glb", "action": "walk", "view": "front", "loops": 4, "caption": "Walk, front, 4 loops"},
+    {"id": "attack_three_quarter", "asset": "wolf.glb", "action": "attack", "view": "three_quarter", "caption": "Attack, three-quarter"},
+    {"id": "death_side", "asset": "wolf.glb", "action": "death", "view": "side", "caption": "Death, side"}
+  ]
+}

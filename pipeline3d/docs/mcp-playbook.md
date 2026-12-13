@@ -83,6 +83,70 @@ After you download the clips:
 > and summarise errors and warnings per asset. Suggest fixes in pipeline terms (which script
 > and which CONFIG value).
 
+### 7. Review the cut in FilmCraft (optional)
+
+`animatic.py` writes an editor handoff next to `review.mp4`: `review.fcpxml` (FCPXML 1.9, one clip
+and one marker per shot), unlabelled `shots/*.mp4` and `clean.mp4`, `captions.srt` and
+`timeline.json`. [FilmCraft](https://github.com/storytold/filmcraft) imports FCPXML 1.9 to 1.11 and
+has its own MCP server, so an agent can open the cut and try edits.
+
+Checked on 2026-12-13 against FilmCraft 0.21.1 built from source on Linux, no window: the wolf
+review imported with all 5 clips linked and none offline, the sequence came in at the shot list's
+size, frame rate and length, every cut point and marker matched `timeline.json`, `captions.srt`
+imported as 5 captions, and FilmCraft's own export had the same frame count. FilmCraft is alpha, so
+check again after an upgrade. The same check from a shell:
+
+```bash
+FC=/path/to/filmcraft-cli        # cargo build --release -p filmcraft-cli, or a release build
+$FC --save-as cut.fcproj exec file.import 'paths=["/abs/out_dir/review.fcpxml"]'   # linkedMedia, offlineMedia
+$FC --project cut.fcproj inspect sequence          # durationFrames, items[].endFrame, markers[]
+$FC --project cut.fcproj --save exec captions.import path=/abs/out_dir/captions.srt
+$FC --project cut.fcproj export /abs/out_dir/from_filmcraft.mp4
+```
+
+Setup, from FilmCraft's own agent docs (`docs/agents.md` upstream; check them, FilmCraft is alpha):
+
+```bash
+# No window needed. Register the headless server with Claude Code for this project only:
+claude mcp add --scope local filmcraft -- /usr/bin/filmcraft-cli mcp --headless
+# Windows: %LOCALAPPDATA%\Programs\ArtCraft\FilmCraft\filmcraft-cli.exe
+# To drive an open window instead, drop --headless and turn on
+# Settings > AI Integrations > "Let AI agents use this window". Turn it off again afterwards.
+```
+
+FilmCraft's server is **not confined to a folder**: it can read and write anything your user can.
+Prefer a throwaway machine or container, and keep window access off outside editing sessions.
+
+If the output folder moved since it was rendered, fix the media paths first:
+`python3 pipeline3d/blender/animatic.py relink=/path/to/out_dir`.
+
+First prompt (read-only). `animatic.py` writes it with this run's numbers to `filmcraft_prompt.txt`:
+
+> Use the FilmCraft MCP connection. Import review.fcpxml from this folder into a new project,
+> without changing anything else. Check the size, frame rate, duration in frames and clip count
+> against timeline.json, and compare every cut point. Report offline media, any differences and
+> whether the shot markers survived. If a tool is missing, stop and name the exact missing
+> capability. Do not change preferences, publish, or overwrite media.
+
+First edit prompt (works on a copy):
+
+> Work on a new copy of the project only. If you cannot save a separate copy, stop. Make an
+> alternate cut that holds on the attack shot for 12 more frames by repeating its last frame, and
+> leave every other shot as it is. Export a separate preview. Leave the original project and all
+> media unchanged, and list exactly what you changed.
+
+Run on the wolf cut over the MCP server, 2026-12-13 (FilmCraft 0.21.1, headless, Linux): one
+`command_run` did the edit, `clip.insertFrameHoldSegment` with the attack clip's id, `time` set to
+its last frame in ticks (254016000000 per second) and `seconds` 0.4. The cut went from 443 to 455
+frames, frames 401 to 413 were the last attack frame, and every other frame matched the first
+export. Three things to know:
+
+- The server does not save by itself. Copy the `.fcproj` first, open the copy with
+  `mcp --project copy.fcproj`, and end with `file.save`. Hash the original before and after.
+- Sequence markers do not ripple. The marker of every shot after the hold stays where it was
+  (death stayed on frame 402, the shot now starts on 414), so move them or ignore them.
+- Captions ripple, but the held frames get no caption (12 frames with none here).
+
 ## Karambit benchmark (from `2026-09-23-karambit-benchmark-runbook`)
 
 | Runbook step | Now |
