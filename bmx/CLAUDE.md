@@ -1,6 +1,8 @@
 [BMX-CLAUDE.md v1]
 # Switchback — cel-shaded downhill BMX racer (Three.js)
 
+Scope: this folder is the game's project root. Every path below (src/, package.json, STATE.md and the other memory files) is relative to bmx/, and these rules apply only to work inside it.
+
 ## Non-negotiables
 - Vite + TypeScript + three@0.186.1 (exact pin; `npm view three version` run at kickoff, confirmed on owner machine and agent sandbox). WebGLRenderer + three/examples/jsm postprocessing. No other runtime deps without asking.
 - `npm install && npm run dev` must always work. Dev tooling (Playwright) uses `channel: 'chrome'` so no browser download is required.
