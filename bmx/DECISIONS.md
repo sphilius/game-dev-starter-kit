@@ -20,3 +20,4 @@ DEC-017 | S00 | RISKS.md added as an 8th file (not in the CLAUDE.md memory list)
 DEC-018 | S00 | BMX-CRITIC v1 copied verbatim into QUALITY.md; anchors added beneath it, never inside it | critic text is the owner's; anchors calibrate scores.
 DEC-019 | S00 | Hull ownership lives in a dedicated RT_HULL R8 mask, never RT_SCENE.a | review finding on PR #9: opaque scene fragments write alpha 1, so an alpha flag would mask every Sobel edge.
 DEC-020 | S00 | Contact sheets sample 8 frames at trigger + k·Δ with the sim running (Δ = 4 ticks; finish-orbit also gets Δ = 103 ticks) | review finding on PR #9: a frozen sim gives identical frames, and 8 frames at 1/30 s cannot span a 6 s orbit.
+DEC-021 | S00 | Project root is bmx/, superseding DEC-002; every path in CLAUDE.md is relative to it | owner moved the docs out of the repo root (PR #15) so the starter kit's other agent sessions stop loading the BMX rules.
