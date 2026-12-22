@@ -18,7 +18,7 @@ Branch: bmx-downhill-demo (from main @ 31004c8)
 ## Open items for owner
 1. Approve or redirect the specs (ARCHITECTURE, COURSE, PALETTE, QUALITY, RISKS).
 2. Confirm placeholder values: name "Switchback", DPR_MIN 1.25, draw-call cap 250 (all passes summed).
-3. Confirm docs live at repo root beside the Go workshop README (else move to bmx/).
+3. ~~Confirm docs live at repo root~~ Resolved: the owner moved them to bmx/ (DEC-021).
 4. Confirm the sweeper turns right (a left sweeper self-crosses in plan view; heightfield cannot represent it).
 
 ## Next action
