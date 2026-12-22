@@ -250,6 +250,21 @@ if shutil.which("ffmpeg") and shutil.which("ffprobe"):
 else:
     print("[test] SKIP animatic (ffmpeg/ffprobe not on PATH)")
 
+# --- 10. optional combat clips (run, bite timed to a game's attack, hurt)
+clear()
+r = stage("quadruped_rig")["main"]({"import_path": os.path.join(FX, "quadruped_raw.glb"),
+                                   "clips": ["run", "bite", "hurt"], "bite_frames": 21, "bite_contact_frame": 10})
+results["quadruped_combat"] = r
+clips = {c["name"]: (c["frames"], c["loop"]) for c in r["clips"]}
+check("optional clips", clips == {"run": (15, True), "bite": (21, False), "hurt": (11, False)}, clips)
+arm = bpy.data.objects[r["armature"]]
+act = bpy.data.actions["bite"]
+jaw = [fc for fc in act.fcurves if fc.data_path == 'pose.bones["jaw"].rotation_euler' and fc.array_index == 0][0]
+opening = {f: abs(jaw.evaluate(f)) for f in range(22)}
+widest = max(opening, key=opening.get)
+check("bite jaw opens before and shuts at the contact frame", widest < 10 and opening[10] < 0.05 and opening[widest] > 0.4,
+      {"widest_frame": widest, "at_contact": round(opening[10], 3)})
+
 # --- previews for human/agent review
 clear()
 stage("render_preview")["main"]({"import_path": os.path.join(EXPORT, "character.glb"),
