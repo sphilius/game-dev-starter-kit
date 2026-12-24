@@ -1,0 +1,16 @@
+{
+ "title": "The strike",
+ "sees": "Two paintings, one move. It lands on the mark called hit.",
+ "space": "yard",
+ "camera": {"at": [[0, [450, 640]], ["hit", [500, 640], "slam"]], "wide": [[0, 600], ["hit", 520, "slam"], ["end", 560]], "shake": [{"f": "hit", "size": 24}]},
+ "layers": [
+  {"name": "yard", "art": "yard"},
+  {"name": "fighter", "at": [450, 690],
+   "drawings": [
+    {"art": "stand", "cut": "green", "joints": {"hips": [300, 540], "chest": [300, 440, "hips"], "neck": [300, 350, "chest", 300, 280], "arm": [300, 400, "chest"], "fist": [385, 480, "arm"], "left leg": [295, 575, "hips"], "left foot": [240, 820, "left leg"], "right leg": [305, 575, "hips"], "right foot": [360, 820, "right leg"]}},
+    {"art": "strike", "cut": "green", "f": "hit", "arrive": 5, "ease": "slam", "over": 0.06, "joints": {"hips": [327, 560], "chest": [363, 460], "neck": [395, 380], "arm": [380, 430], "fist": [505, 420], "left leg": [314, 595], "left foot": [190, 820], "right leg": [326, 595], "right foot": [430, 820]}}
+   ]},
+  {"name": "flash", "fx": "star", "show": ["hit", "hit+2"], "at": [500, 470], "size": 420, "seed": 3},
+  {"name": "lines", "fx": "burst", "show": ["hit", "hit+4"], "at": [270, 480], "seed": 5}
+ ]
+}

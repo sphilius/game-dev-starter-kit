@@ -1,0 +1,15 @@
+{
+ "name": "Example",
+ "size": [540, 960], "fps": 24,
+ "art": "art",
+ "sound": "art/hit.wav",
+ "marks": {"hit": 18},
+ "stand_in": "ball.mp4",
+ "shots": [
+  {"file": "shots/01-ready.json", "start": 0, "title": "He waits"},
+  {"file": "shots/02-strike.json", "start": 12, "title": "The strike"},
+  {"file": "shots/03-ball.json", "start": 34, "title": "A video clip, retimed"},
+  {"file": "shots/04-later.json", "start": 44, "title": "Not painted yet", "sees": "Nobody has made this one, so the stand-in clip plays."}
+ ],
+ "end": 54
+}

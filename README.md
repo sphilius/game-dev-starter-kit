@@ -38,6 +38,7 @@ The skills and reference modules here are generic building blocks for any 2D gam
 │       ├── swarm-coding/        # Multi-agent task parallelization
 │       └── blender-godot-pipeline/ # 3D: AI generation -> Blender -> Godot 4 (see pipeline3d/)
 ├── pipeline3d/                  # 3D asset pipeline: forge.py, gen3d.py, Blender scripts, Godot template
+├── pipeline2d/                  # Shot builder: paintings and video clips -> finished 2D shots with sound
 ├── check_env.sh                 # Pre-flight environment check script
 └── README.md
 ```

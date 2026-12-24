@@ -1,0 +1,14 @@
+{
+ "title": "He waits",
+ "sees": "A slow push in. He breathes, leaves drift by.",
+ "space": "yard",
+ "camera": {"at": [[0, [450, 640]], ["end", [450, 620]]], "wide": [[0, 640], ["end", 580]]},
+ "layers": [
+  {"name": "yard", "art": "yard", "depth": 1.4},
+  {"name": "shadow", "fx": "shadow", "at": [450, 1010], "size": [150, 22]},
+  {"name": "fighter", "art": "stand", "cut": "green", "at": [450, 690],
+   "joints": {"hips": [300, 540], "chest": [300, 440, "hips"], "neck": [300, 350, "chest", 300, 280], "arm": [300, 400, "chest"], "fist": [385, 480, "arm"], "left leg": [295, 575, "hips"], "left foot": [240, 820, "left leg"], "right leg": [305, 575, "hips"], "right foot": [360, 820, "right leg"]},
+   "pose": {"chest": {"wave": {"stretch": 0.02, "every": 24}}}},
+  {"name": "leaves", "fx": "leaves", "count": 4, "clear": null, "seed": 2}
+ ]
+}
