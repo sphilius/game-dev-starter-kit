@@ -1,0 +1,7 @@
+# Python 3.11 or newer, plus ffmpeg on the PATH.
+numpy>=2.0
+opencv-python-headless>=4.10
+numba>=0.61
+scipy>=1.14
+# Only for "figure" cut-outs and repainted backgrounds. Without it, green-screen cut-outs, outlines and a plain fill still work.
+onnxruntime>=1.20

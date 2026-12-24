@@ -7,3 +7,8 @@ __pycache__/
 pipeline3d/requests/
 pipeline3d/uploads/
 pipeline3d/animatics/*.glb
+
+# pipeline2d: drawn by example/paint.py, and build outputs
+pipeline2d/example/art/
+pipeline2d/**/.cache/
+pipeline2d/out/

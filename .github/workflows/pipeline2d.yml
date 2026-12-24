@@ -1,0 +1,27 @@
+# Shot builder CI: the tests draw their own pictures, build a short film and read it back frame by frame.
+# onnxruntime is left out on purpose, so nothing downloads the cut-out models.
+name: pipeline2d
+
+on:
+  push:
+    branches: [main]
+    paths: ["pipeline2d/**", ".github/workflows/pipeline2d.yml"]
+  pull_request:
+    paths: ["pipeline2d/**", ".github/workflows/pipeline2d.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: grep -v onnxruntime pipeline2d/requirements.txt | pip install -r /dev/stdin
+      - run: python -m unittest discover -s pipeline2d/tests
