@@ -284,9 +284,9 @@ function wirePages(){
 /* ---------- words for the tools ---------- */
 const nameOf=id=>book.cast.find(c=>c.id===id)?.name||'';
 function promptFor(p){
- const cast=p.who.map(id=>book.cast.find(c=>c.id===id)).filter(Boolean);
+ const staged=stageOf(p,aspectOf(p)).figs.map(f=>f.who),cast=[...new Set([...p.who,...staged])].map(id=>book.cast.find(c=>c.id===id)).filter(Boolean),placed=cast.filter(c=>staged.includes(c.id));
  return[`Comic panel, ${SIZES[p.size].toLowerCase()}, ${ANGLES[p.angle].toLowerCase()}. ${p.action}`.trim(),book.style&&`Style: ${book.style}`,...cast.map(c=>`${c.name}: ${c.look||'no description yet'}`),p.note,
- `If a blocking picture is attached, copy its camera, framing and body positions exactly; ${cast.map(c=>`the ${c.colour} mannequin is ${c.name}`).join(', ')||'it shows the empty set'}. Replace the mannequins and grid with finished art.`,'No text, letters, speech balloons, borders or watermark.'].filter(Boolean).join('\n');
+ `If a blocking picture is attached, copy its camera, framing and body positions exactly; ${placed.map(c=>`the ${c.colour} mannequin is ${c.name}`).join(', ')||'it shows the empty set'}. Replace the mannequins and grid with finished art.`,'No text, letters, speech balloons, borders or watermark.'].filter(Boolean).join('\n');
 }
 const shots=()=>({format:'shotlist/1',title:book.title,style:book.style,page:{format:book.format,rows:book.rows},cast:book.cast,shots:panels.map(p=>{const o={id:p.id,size:p.size,angle:p.angle,width:p.width,seconds:p.seconds,who:p.who,action:p.action,lines:p.lines,note:p.note,approved:p.ok,aspect:+aspectOf(p).toFixed(4)};o.stage=stageOf(p,o.aspect);return o})});
 const RULES=`Reply with only one JSON object: {"cast":[{"name","look"}],"panels":[{"size","angle","width","seconds","who","action","lines":[{"who","kind","text"}]}]}.
@@ -483,6 +483,6 @@ self.claude?.hot?.snapshot?.(()=>({tab,cur,sel}));
 const lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';lib.onload=()=>{thumbs.clear();soft()};lib.onerror=()=>toast('The 3D stage could not load');document.body.append(lib);
 document.fonts?.load('700 20px "Comic Neue"').then(()=>tab==='page'&&book&&paintPages());
 self.claude?.hot?.ready?self.claude.hot.ready(start):start(self.claude?.hot?.data);
-self.PanelStudio={figureParts,defaultStage,camera,project,cleanPanel,cleanCast,splitPlain,POSES,SAMPLE,shots:()=>shots()};
+self.PanelStudio={figureParts,defaultStage,camera,project,cleanPanel,cleanCast,splitPlain,POSES,SAMPLE,shots:()=>shots(),prompts:()=>panels.map(promptFor)};
 }
 </script></body></html>

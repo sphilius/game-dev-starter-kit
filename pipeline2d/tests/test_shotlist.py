@@ -60,6 +60,17 @@ class Reading(unittest.TestCase):
         for words in ("Bo has no look", "40 words", "to say"):
             self.assertIn(words, text)
 
+    def test_prompts_follow_the_stage(self):
+        b = copy.deepcopy(BOOK)
+        fig = {"x": 0, "z": 0, "pose": "stand"}
+        b["shots"][0]["stage"] = {"cam": {}, "figs": [{**fig, "who": "a"}, {**fig, "who": ""}]}  # staged, not listed
+        b["shots"][1]["stage"] = {"cam": {}, "figs": [{**fig, "who": "a"}]}                      # Bo listed, not staged
+        one, two = sl.prompts(sl.clean(b)).split("## 2.")
+        self.assertIn("Ann: red coat", one)
+        self.assertIn("the #e8537a mannequin is Ann.", one)
+        self.assertIn("Bo: no description yet", two)
+        self.assertNotIn("mannequin is Bo", two)
+
     def test_app_example(self):
         self.assertEqual(sl.warnings(sl.load(HERE / "ferry.shots.json")), [])
 

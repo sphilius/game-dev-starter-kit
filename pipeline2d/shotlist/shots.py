@@ -129,7 +129,7 @@ def _stage(s, w):
 def warnings(book):
     """Things a person should look at. None of them stops anything."""
     out, shots = [], book["shots"]
-    used = {p for s in shots for p in s["who"]}
+    used = {p for s in shots for p in in_picture(s)}
     for c in book["cast"]:
         if c["id"] in used and not c["look"]:
             out.append(f"{c['name']} has no look, so every picture will draw them differently")
@@ -168,18 +168,25 @@ def film_file(book, size="1080x1920", fps=24):
             "end": spans[-1][1]}
 
 
+def in_picture(shot):
+    """Cast ids to describe: everyone listed, and everyone standing on the stage."""
+    return list(dict.fromkeys(p for p in [*shot["who"], *(f["who"] for f in shot["stage"]["figs"])] if p))
+
+
 def prompts(book):
     cast = {c["id"]: c for c in book["cast"]}
     out = [f"# {book['title']}: picture prompts", ""]
     for i, s in enumerate(book["shots"]):
-        people = [cast[p] for p in s["who"]]
+        people = [cast[p] for p in in_picture(s) if p in cast]
+        staged = {f["who"] for f in s["stage"]["figs"]}
+        placed = [c for c in people if c["id"] in staged]
         out += [f"## {i + 1}. {s['id']}", "", "```text",
                 f"{SIZE_WORDS[s['size']]}, {ANGLE_WORDS[s['angle']]}. {s['action']}"]
         out += [f"Style: {book['style']}"] if book["style"] else []
         out += [f"{c['name']}: {c['look'] or 'no description yet'}" for c in people]
         out += [s["note"]] if s["note"] else []
-        if people:
+        if placed:
             out.append("If a blocking picture is attached, copy its camera, framing and body positions exactly; "
-                       + ", ".join(f"the {c['colour']} mannequin is {c['name']}" for c in people) + ".")
+                       + ", ".join(f"the {c['colour']} mannequin is {c['name']}" for c in placed) + ".")
         out += ["No text, letters, speech balloons, borders or watermark.", "```", ""]
     return "\n".join(out)
