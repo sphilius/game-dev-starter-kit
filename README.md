@@ -39,6 +39,7 @@ The skills and reference modules here are generic building blocks for any 2D gam
 │       └── blender-godot-pipeline/ # 3D: AI generation -> Blender -> Godot 4 (see pipeline3d/)
 ├── pipeline3d/                  # 3D asset pipeline: forge.py, gen3d.py, Blender scripts, Godot template
 ├── pipeline2d/                  # Shot builder: paintings and video clips -> finished 2D shots with sound
+│   └── shotlist/                # Panel Studio: script -> comic panels and pages -> shot list for the shot builder
 ├── check_env.sh                 # Pre-flight environment check script
 └── README.md
 ```

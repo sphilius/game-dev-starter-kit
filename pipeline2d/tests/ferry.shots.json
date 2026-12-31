@@ -1,0 +1,260 @@
+{
+ "format": "shotlist/1",
+ "title": "The Night Ferry (example)",
+ "style": "Ink line with flat colour, heavy blacks, one light source, rainy harbour at night",
+ "page": {
+  "format": "page",
+  "rows": 3
+ },
+ "cast": [
+  {
+   "id": "mara",
+   "name": "Mara",
+   "look": "Woman of about 30, short wet hair, long red raincoat, brown suitcase",
+   "colour": "#e8537a"
+  },
+  {
+   "id": "ferryman",
+   "name": "Ferryman",
+   "look": "Tall old man, wide hat that hides his eyes, heavy oilskin coat",
+   "colour": "#37a6c4"
+  }
+ ],
+ "shots": [
+  {
+   "id": "s1",
+   "size": "wide",
+   "angle": "eye",
+   "width": "full",
+   "seconds": 3,
+   "who": [],
+   "action": "Rain on an empty ferry dock at night. One lamp.",
+   "lines": [
+    {
+     "who": "",
+     "kind": "caption",
+     "text": "The last ferry leaves at eleven."
+    }
+   ],
+   "note": "",
+   "approved": false,
+   "aspect": 1.9964,
+   "stage": {
+    "cam": {
+     "x": 0,
+     "y": 1.65,
+     "z": 0,
+     "az": 0,
+     "el": 2,
+     "dist": 4.2,
+     "lens": 28,
+     "roll": 0
+    },
+    "figs": [],
+    "boxes": []
+   }
+  },
+  {
+   "id": "s2",
+   "size": "full",
+   "angle": "eye",
+   "width": "half",
+   "seconds": 3,
+   "who": [
+    "mara"
+   ],
+   "action": "Mara runs down the dock with a suitcase.",
+   "lines": [
+    {
+     "who": "mara",
+     "kind": "shout",
+     "text": "Wait! Please, one more!"
+    }
+   ],
+   "note": "",
+   "approved": false,
+   "aspect": 0.9808,
+   "stage": {
+    "cam": {
+     "x": 0,
+     "y": 1.194,
+     "z": 0,
+     "az": 28,
+     "el": 2,
+     "dist": 3.919,
+     "lens": 35,
+     "roll": 0
+    },
+    "figs": [
+     {
+      "id": "f0",
+      "who": "mara",
+      "x": 0,
+      "z": 0,
+      "turn": 0,
+      "scale": 1,
+      "pose": "run"
+     }
+    ],
+    "boxes": []
+   }
+  },
+  {
+   "id": "s3",
+   "size": "medium",
+   "angle": "low",
+   "width": "half",
+   "seconds": 3,
+   "who": [
+    "ferryman"
+   ],
+   "action": "The Ferryman stands at the ramp and does not turn around.",
+   "lines": [
+    {
+     "who": "ferryman",
+     "kind": "say",
+     "text": "Last boat left an hour ago."
+    }
+   ],
+   "note": "",
+   "approved": false,
+   "aspect": 0.9808,
+   "stage": {
+    "cam": {
+     "x": 0,
+     "y": 1.476,
+     "z": 0,
+     "az": 28,
+     "el": -22,
+     "dist": 1.914,
+     "lens": 35,
+     "roll": 0
+    },
+    "figs": [
+     {
+      "id": "f0",
+      "who": "ferryman",
+      "x": 0,
+      "z": 0,
+      "turn": 180,
+      "scale": 1,
+      "pose": "stand"
+     }
+    ],
+    "boxes": []
+   }
+  },
+  {
+   "id": "s4",
+   "size": "shoulder",
+   "angle": "eye",
+   "width": "half",
+   "seconds": 3,
+   "who": [
+    "mara",
+    "ferryman"
+   ],
+   "action": "Mara catches her breath, facing the Ferryman.",
+   "lines": [
+    {
+     "who": "mara",
+     "kind": "say",
+     "text": "Then what are you standing next to?"
+    }
+   ],
+   "note": "",
+   "approved": false,
+   "aspect": 0.9808,
+   "stage": {
+    "cam": {
+     "x": -0.6,
+     "y": 1.546,
+     "z": 0,
+     "az": 78,
+     "el": 2,
+     "dist": 2.05,
+     "lens": 50,
+     "roll": 0
+    },
+    "figs": [
+     {
+      "id": "f0",
+      "who": "mara",
+      "x": -0.6,
+      "z": 0,
+      "turn": 70,
+      "scale": 1,
+      "pose": "stand"
+     },
+     {
+      "id": "f1",
+      "who": "ferryman",
+      "x": 0.6,
+      "z": 0,
+      "turn": -70,
+      "scale": 1,
+      "pose": "stand"
+     }
+    ],
+    "boxes": []
+   }
+  },
+  {
+   "id": "s5",
+   "size": "full",
+   "angle": "high",
+   "width": "half",
+   "seconds": 3,
+   "who": [
+    "ferryman",
+    "mara"
+   ],
+   "action": "The Ferryman points at the black water. There is no boat.",
+   "lines": [
+    {
+     "who": "",
+     "kind": "sound",
+     "text": "Creeeak",
+     "x": 0.7,
+     "y": 0.85
+    }
+   ],
+   "note": "",
+   "approved": false,
+   "aspect": 0.9808,
+   "stage": {
+    "cam": {
+     "x": 0,
+     "y": 1.194,
+     "z": 0,
+     "az": 12,
+     "el": 32,
+     "dist": 3.919,
+     "lens": 35,
+     "roll": 0
+    },
+    "figs": [
+     {
+      "id": "f0",
+      "who": "ferryman",
+      "x": -0.6,
+      "z": 0,
+      "turn": 70,
+      "scale": 1,
+      "pose": "point"
+     },
+     {
+      "id": "f1",
+      "who": "mara",
+      "x": 0.6,
+      "z": 0,
+      "turn": -70,
+      "scale": 1,
+      "pose": "stand"
+     }
+    ],
+    "boxes": []
+   }
+  }
+ ]
+}
