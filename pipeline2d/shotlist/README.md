@@ -4,7 +4,7 @@ One file, the shot list, carries a scene from script to comic page to moving sho
 
 | Piece | What it does | Costs |
 | --- | --- | --- |
-| `app/index.html`, **Panel Studio** | Phone and desktop page. Claude breaks a script into panels; every panel is blocked with 3D mannequins and a camera you can move; attach finished art, letter it, save pages as PNG. | Claude plan limits only |
+| `app/index.html`, **Panel Studio** | Phone and desktop page. Claude breaks a script into panels; every panel is blocked with 3D mannequins and a camera you can move; attach finished art, letter it, and save it for paper, ebook, webcomic or video. | Claude plan limits only |
 | `python -m shotlist check` | Finds mistakes, and warns about crowded panels, lines too long for their shot, and people with no description. | $0 |
 | `python -m shotlist film` | Makes a film folder for the [shot builder](../README.md): `film.json` with every shot timed, and `prompts.md` with a picture prompt for each. | $0 |
 | `shotlist/blockout.py` | Blender: the same blocking as `blockout.mp4` (the film's stand-in), stills, and a `.blend` with one camera per shot. | $0 |
@@ -43,6 +43,29 @@ Only `shots` is required. `tests/ferry.shots.json` is a full example.
   whole place. On a shot you type yourself, `"place": "harbour", "light": "moon"` does the same.
 - **stage.items** are added things: `kind` (130 animals, vehicles, props, scenery and buildings), `x y z`, `turn`, `tilt`, `scale`, `colour`.
 - **aspect** is the panel's shape on its page. A narrower film widens the lens so the whole panel stays in view.
+
+## Formats
+
+Pick one under "Made for" on the Script or Pages tab. The medium comes first in every name.
+
+| `page.format` | Name | Saves as |
+| --- | --- | --- |
+| `paper` | Physical/paperback: comic book, 6.63 × 10.25 in | 1988 × 3075 PNG pages, 300 dpi, no bleed |
+| `novel` | Physical/paperback: graphic novel, 6 × 9 in | 1800 × 2700 PNG pages, 300 dpi, no bleed |
+| `page` | Ebook: tablet pages, 2:3 (the default) | 1600 × 2400 PNG pages |
+| `tall` | Ebook: phone pages, 9:16 | 1080 × 1920 PNG pages |
+| `scroll` | Webcomic: vertical scroll | one strip, cut into 800 × 1280 JPGs |
+| `short` | Video: short-form, 9:16 | one 1080 × 1920 PNG frame a panel |
+| `film` | Video: widescreen, 16:9 | one 1920 × 1080 PNG frame a panel |
+| `wide` | Storyboard: planning sheets, 16:9 | 1920 × 1080 PNG sheets |
+
+- The app saves pictures, not video files. Its Play button shows the frames with each panel's `seconds`; `film` and
+  `blockout.py` make the moving version, upright or wide to match the format, unless `--size` or `size=` says otherwise.
+- **Webcomic.** `page.gap` is the space after a 3 second panel, in pixels; longer panels get more. 800 × 1280, 100 pictures and
+  20 MB an episode are WEBTOON CANVAS limits as of December 2026.
+- **9:16 video.** Words start inside a safe box that leaves out the top 6%, bottom 25%, left 6% and right 11%. TikTok and YouTube
+  move their buttons, and published figures disagree, so this is a cautious guess: look at a preview in the app itself.
+- `stage.cam.fit` is the panel shape a camera was set for. In a narrower panel the app steps the camera back to keep everyone in view.
 
 ## The kit: poses, things, places, lights, colours
 

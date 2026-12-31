@@ -45,7 +45,7 @@ def main(argv=None):
         p.add_argument("shots")
         if name == "film":
             p.add_argument("--to", required=True)
-            p.add_argument("--size", default="1080x1920")
+            p.add_argument("--size", help="such as 1080x1920; left out, it follows the format chosen in the app")
             p.add_argument("--fps", type=int, default=24)
     sub.add_parser("kit")
     a = ap.parse_args(argv)

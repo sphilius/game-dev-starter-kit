@@ -144,7 +144,7 @@ def main(argv):
     opts = dict(a.split("=", 1) for a in argv)
     book = sl.load(opts["shots"])
     out, fps = os.path.abspath(opts.get("out_dir", ".")), int(opts.get("fps", 24))
-    film = sl.film_file(book, opts.get("size", "1080x1920"), fps)
+    film = sl.film_file(book, opts.get("size"), fps)
     os.makedirs(os.path.join(out, "blockout"), exist_ok=True)
     scene, listing = bpy.context.scene, []
     for name, cam, a, b in build(book, film["size"], fps):

@@ -1,6 +1,7 @@
 """Read and check a shot list (format "shotlist/1"), and turn it into other tools' files."""
 
 import json
+import math
 import re
 
 from . import kit
@@ -12,6 +13,12 @@ SIZE_WORDS = {"wide": "wide shot", "full": "full figure", "medium": "medium shot
               "extreme": "extreme close-up", "shoulder": "over the shoulder"}
 ANGLE_WORDS = {"eye": "eye level", "low": "from below", "high": "from above", "top": "straight down",
                "dutch": "tilted camera"}
+
+
+# The app's formats that become films. Any other format makes an upright film unless --size says otherwise.
+FILM_SIZES = {"short": "1080x1920", "film": "1920x1080", "wide": "1920x1080"}
+SHAPES = {"21:9": 21 / 9, "16:9": 16 / 9, "3:2": 1.5, "4:3": 4 / 3, "5:4": 1.25, "1:1": 1, "4:5": .8, "3:4": .75, "2:3": 2 / 3, "9:16": 9 / 16}
+SAFE = "Keep faces and the main action in the upper middle: the app covers the bottom quarter and the right edge."
 
 
 class ShotListError(ValueError):
@@ -108,7 +115,7 @@ def clean(data):
         shot["scene"] = _scene(s.get("scene") or {"set": s.get("place"), "light": s.get("light")}, w + ".scene")
         shots.append(shot)
     return {"title": _text(data.get("title"), "title") or "Untitled", "style": _text(data.get("style"), "style"),
-            "cast": cast, "shots": shots}
+            "page": data["page"] if isinstance(data.get("page"), dict) else {}, "cast": cast, "shots": shots}
 
 
 def _colour(value, where):
@@ -178,7 +185,8 @@ def frames(book, fps):
     return out
 
 
-def film_file(book, size="1080x1920", fps=24):
+def film_file(book, size=None, fps=24):
+    size = size or FILM_SIZES.get(book.get("page", {}).get("format"), "1080x1920")
     m = re.fullmatch(r"(\d+)x(\d+)", size)
     if not m or any(int(v) % 2 or int(v) < 16 for v in m.groups()):
         raise ShotListError("size: write it as 1080x1920, even numbers")
@@ -216,6 +224,12 @@ def scene_words(shot):
     return out
 
 
+def shape_words(aspect):
+    """The nearest usual picture shape, for tools that ask for one."""
+    name = min(SHAPES, key=lambda k: round(abs(math.log(SHAPES[k] / aspect)), 9))
+    return f"Shape: {name}, {'wide' if SHAPES[name] > 1 else 'upright' if SHAPES[name] < 1 else 'square'}"
+
+
 def prompts(book):
     cast = {c["id"]: c for c in book["cast"]}
     out = [f"# {book['title']}: picture prompts", ""]
@@ -224,7 +238,8 @@ def prompts(book):
         staged = {f["who"] for f in s["stage"]["figs"]}
         placed = [c for c in people if c["id"] in staged]
         out += [f"## {i + 1}. {s['id']}", "", "```text",
-                f"{SIZE_WORDS[s['size']]}, {ANGLE_WORDS[s['angle']]}. {s['action']}"]
+                f"{SIZE_WORDS[s['size']]}, {ANGLE_WORDS[s['angle']]}. {s['action']}", shape_words(s["aspect"])]
+        out += [SAFE] if book["page"].get("format") == "short" else []
         out += [f"Style: {book['style']}"] if book["style"] else []
         out += [f"{c['name']}: {c['look'] or 'no description yet'}" for c in people]
         out += scene_words(s)

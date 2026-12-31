@@ -72,6 +72,20 @@ class Reading(unittest.TestCase):
         self.assertIn("Bo: no description yet", two)
         self.assertNotIn("mannequin is Bo", two)
 
+    def test_the_format_sets_the_film_and_the_prompts(self):
+        for name, size, safe in (("short", "1080x1920", True), ("film", "1920x1080", False), ("scroll", "1080x1920", False),
+                                 ("a format from later", "1080x1920", False), (None, "1080x1920", False)):
+            b = copy.deepcopy(BOOK)
+            if name:
+                b["page"] = {"format": name}
+            b["shots"][0]["aspect"] = 9 / 16
+            b = sl.clean(b)
+            film, text = sl.film_file(b), sl.prompts(b)
+            self.assertIn(size, json.dumps(film).replace("1080, 1920", "1080x1920").replace("1920, 1080", "1920x1080"), name)
+            self.assertIn("Shape: 9:16, upright", text)
+            self.assertEqual(sl.SAFE in text, safe, name)
+        self.assertIn("640x360", json.dumps(sl.film_file(b, "640x360")).replace("640, 360", "640x360"))
+
     def test_place_light_and_things_reach_the_prompt(self):
         b = copy.deepcopy(BOOK)
         b["shots"][0].update(place="frontier", light="sunset")

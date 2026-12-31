@@ -4,7 +4,8 @@
  "style": "Ink line with flat colour, heavy blacks, one light source, rainy harbour at night",
  "page": {
   "format": "page",
-  "rows": 3
+  "rows": 3,
+  "gap": 200
  },
  "cast": [
   {
