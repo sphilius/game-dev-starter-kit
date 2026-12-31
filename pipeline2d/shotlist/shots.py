@@ -3,6 +3,7 @@
 import json
 import re
 
+from . import kit
 from . import stage as st
 
 KINDS = ("say", "think", "shout", "caption", "sound")
@@ -104,9 +105,26 @@ def clean(data):
                        "kind": _choice(ln.get("kind"), f"{w}.lines[{j}].kind", KINDS, "say")}
                       for j, ln in enumerate(_objects(s.get("lines") or [], w + ".lines"))]}
         shot["stage"] = _stage(s["stage"], w + ".stage") if s.get("stage") else st.default_stage(shot, shot["aspect"])
+        shot["scene"] = _scene(s.get("scene") or {"set": s.get("place"), "light": s.get("light")}, w + ".scene")
         shots.append(shot)
     return {"title": _text(data.get("title"), "title") or "Untitled", "style": _text(data.get("style"), "style"),
             "cast": cast, "shots": shots}
+
+
+def _colour(value, where):
+    value = _text(value, where)
+    if value and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise ShotListError(f"{where}: write it as #rrggbb")
+    return value
+
+
+def _scene(s, w):
+    """The place and the light. "set" is a place from kit.py, or nothing for an empty floor."""
+    if not isinstance(s, dict):
+        raise ShotListError(f"{w}: must be an object")
+    return {"set": _choice(s.get("set") or None, w + ".set", tuple(kit.SETS), ""), "bare": s.get("bare") is True,
+            "light": _choice(s.get("light") or None, w + ".light", tuple(kit.LIGHTS), "plain"),
+            **{k: _number(s.get(k), f"{w}.{k}", -lim, lim, 0) for k, lim in (("x", 50), ("z", 50), ("turn", 3600))}}
 
 
 def _stage(s, w):
@@ -116,14 +134,20 @@ def _stage(s, w):
         ("x", -50, 50, 0), ("y", -5, 50, 1), ("z", -50, 50, 0), ("az", -3600, 3600, 0), ("el", -85, 85, 2),
         ("dist", .2, 60, 4), ("lens", 12, 200, 35), ("roll", -90, 90, 0))}
     figs = [{"who": _text(f.get("who"), f"{w}.figs[{i}].who"),
+             "colour": _colour(f.get("colour"), f"{w}.figs[{i}].colour"),
              "pose": _choice(f.get("pose"), f"{w}.figs[{i}].pose", tuple(st.POSES), "stand"),
              **{k: _number(f.get(k), f"{w}.figs[{i}].{k}", lo, hi, d) for k, lo, hi, d in (
-                 ("x", -50, 50, 0), ("z", -50, 50, 0), ("turn", -3600, 3600, 0), ("scale", .3, 3, 1))}}
+                 ("x", -50, 50, 0), ("z", -50, 50, 0), ("turn", -3600, 3600, 0), ("scale", .3, 3, 1), ("y", 0, 30, 0))}}
             for i, f in enumerate(_objects(s.get("figs") or [], w + ".figs"))]
-    boxes = [{k: _number(b.get(k), f"{w}.boxes[{i}].{k}", lo, hi, d) for k, lo, hi, d in (
-        ("x", -50, 50, 0), ("z", -50, 50, 0), ("turn", -3600, 3600, 0), ("w", .05, 30, 1), ("h", .05, 30, 1), ("d", .05, 30, 1))}
+    boxes = [{"colour": _colour(b.get("colour"), f"{w}.boxes[{i}].colour"), **{k: _number(b.get(k), f"{w}.boxes[{i}].{k}", lo, hi, d) for k, lo, hi, d in (
+        ("x", -50, 50, 0), ("z", -50, 50, 0), ("turn", -3600, 3600, 0), ("w", .05, 30, 1), ("h", .05, 30, 1), ("d", .05, 30, 1))}}
         for i, b in enumerate(_objects(s.get("boxes") or [], w + ".boxes"))]
-    return {"cam": cam, "figs": figs, "boxes": boxes}
+    items = [{"kind": _choice(o.get("kind") or "", f"{w}.items[{i}].kind", tuple(kit.ITEMS), ""),
+              "colour": _colour(o.get("colour"), f"{w}.items[{i}].colour"),
+              **{k: _number(o.get(k), f"{w}.items[{i}].{k}", lo, hi, d) for k, lo, hi, d in (
+                  ("x", -60, 60, 0), ("z", -60, 60, 0), ("y", -10, 30, 0), ("turn", -3600, 3600, 0), ("tilt", -180, 180, 0), ("scale", .05, 8, 1))}}
+             for i, o in enumerate(_objects(s.get("items") or [], w + ".items"))]
+    return {"cam": cam, "figs": figs, "boxes": boxes, "items": items}
 
 
 def warnings(book):
@@ -173,6 +197,25 @@ def in_picture(shot):
     return list(dict.fromkeys(p for p in [*shot["who"], *(f["who"] for f in shot["stage"]["figs"])] if p))
 
 
+def colour_name(hexcode):
+    return next((n for h, n in kit.COLOURS if h == hexcode), hexcode)
+
+
+def scene_words(shot):
+    """The place, the light and what the placeholders stand for, as lines of a picture prompt."""
+    scene, out, seen = shot["scene"], [], {}
+    if scene["set"]:
+        out.append(f"Setting: {kit.SETS[scene['set']][0].lower()}")
+    if kit.LIGHTS[scene["light"]][11]:
+        out.append(f"Light: {kit.LIGHTS[scene['light']][11]}")
+    for o in shot["stage"]["items"]:
+        name = (colour_name(o["colour"]) + " " if o["colour"] else "") + kit.ITEMS[o["kind"]][0].lower()
+        seen[name] = seen.get(name, 0) + 1
+    if seen:
+        out.append("Also in the picture: " + ", ".join(f"{k} x{n}" if n > 1 else k for k, n in seen.items()))
+    return out
+
+
 def prompts(book):
     cast = {c["id"]: c for c in book["cast"]}
     out = [f"# {book['title']}: picture prompts", ""]
@@ -184,9 +227,10 @@ def prompts(book):
                 f"{SIZE_WORDS[s['size']]}, {ANGLE_WORDS[s['angle']]}. {s['action']}"]
         out += [f"Style: {book['style']}"] if book["style"] else []
         out += [f"{c['name']}: {c['look'] or 'no description yet'}" for c in people]
+        out += scene_words(s)
         out += [s["note"]] if s["note"] else []
         if placed:
             out.append("If a blocking picture is attached, copy its camera, framing and body positions exactly; "
-                       + ", ".join(f"the {c['colour']} mannequin is {c['name']}" for c in placed) + ".")
+                       + ", ".join(f"the {colour_name(c['colour'])} mannequin is {c['name']}" for c in placed) + ".")
         out += ["No text, letters, speech balloons, borders or watermark.", "```", ""]
     return "\n".join(out)

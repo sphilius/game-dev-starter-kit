@@ -11,13 +11,13 @@
    "id": "mara",
    "name": "Mara",
    "look": "Woman of about 30, short wet hair, long red raincoat, brown suitcase",
-   "colour": "#e8537a"
+   "colour": "#ff6700"
   },
   {
    "id": "ferryman",
    "name": "Ferryman",
    "look": "Tall old man, wide hat that hides his eyes, heavy oilskin coat",
-   "colour": "#37a6c4"
+   "colour": "#00c5ff"
   }
  ],
  "shots": [
@@ -39,6 +39,14 @@
    "note": "",
    "approved": false,
    "aspect": 1.9964,
+   "scene": {
+    "set": "harbour",
+    "bare": false,
+    "x": 0,
+    "z": 0,
+    "turn": 0,
+    "light": "moon"
+   },
    "stage": {
     "cam": {
      "x": 0,
@@ -51,7 +59,8 @@
      "roll": 0
     },
     "figs": [],
-    "boxes": []
+    "boxes": [],
+    "items": []
    }
   },
   {
@@ -74,6 +83,14 @@
    "note": "",
    "approved": false,
    "aspect": 0.9808,
+   "scene": {
+    "set": "harbour",
+    "bare": false,
+    "x": 0,
+    "z": 0,
+    "turn": 0,
+    "light": "moon"
+   },
    "stage": {
     "cam": {
      "x": 0,
@@ -96,7 +113,8 @@
       "pose": "run"
      }
     ],
-    "boxes": []
+    "boxes": [],
+    "items": []
    }
   },
   {
@@ -119,6 +137,14 @@
    "note": "",
    "approved": false,
    "aspect": 0.9808,
+   "scene": {
+    "set": "harbour",
+    "bare": false,
+    "x": 0,
+    "z": 0,
+    "turn": 0,
+    "light": "moon"
+   },
    "stage": {
     "cam": {
      "x": 0,
@@ -141,7 +167,8 @@
       "pose": "stand"
      }
     ],
-    "boxes": []
+    "boxes": [],
+    "items": []
    }
   },
   {
@@ -165,6 +192,14 @@
    "note": "",
    "approved": false,
    "aspect": 0.9808,
+   "scene": {
+    "set": "harbour",
+    "bare": false,
+    "x": 0,
+    "z": 0,
+    "turn": 0,
+    "light": "moon"
+   },
    "stage": {
     "cam": {
      "x": -0.6,
@@ -196,7 +231,8 @@
       "pose": "stand"
      }
     ],
-    "boxes": []
+    "boxes": [],
+    "items": []
    }
   },
   {
@@ -222,6 +258,14 @@
    "note": "",
    "approved": false,
    "aspect": 0.9808,
+   "scene": {
+    "set": "harbour",
+    "bare": false,
+    "x": 0,
+    "z": 0,
+    "turn": 0,
+    "light": "moon"
+   },
    "stage": {
     "cam": {
      "x": 0,
@@ -253,7 +297,8 @@
       "pose": "stand"
      }
     ],
-    "boxes": []
+    "boxes": [],
+    "items": []
    }
   }
  ]

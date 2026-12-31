@@ -2,6 +2,7 @@
 
     python -m shotlist check book.shots.json
     python -m shotlist film  book.shots.json --to myfilm [--size 1080x1920] [--fps 24]
+    python -m shotlist kit        after editing kit.py: copy it into the app
 
 `film` writes:
     film.json     the shot builder's film file: every shot, in order, with its length
@@ -17,7 +18,23 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shotlist import kit  # noqa: E402
 from shotlist.shots import ShotListError, film_file, load, prompts, warnings
+
+
+APP = Path(__file__).with_name("app") / "index.html"
+KIT_TAG = '<script type="application/json" id="kit">'
+
+
+def kit_json():
+    return json.dumps(kit.KIT, separators=(",", ":"), ensure_ascii=False)
+
+
+def write_kit():
+    page = APP.read_text(encoding="utf-8")
+    start = page.index(KIT_TAG) + len(KIT_TAG)
+    APP.write_text(page[:start] + kit_json() + page[page.index("</script>", start):], encoding="utf-8")
+    print(f"Wrote {len(kit.POSES)} poses, {len(kit.ITEMS)} things, {len(kit.SETS)} places and {len(kit.LIGHTS)} lights into {APP}")
 
 
 def main(argv=None):
@@ -30,7 +47,11 @@ def main(argv=None):
             p.add_argument("--to", required=True)
             p.add_argument("--size", default="1080x1920")
             p.add_argument("--fps", type=int, default=24)
+    sub.add_parser("kit")
     a = ap.parse_args(argv)
+    if a.cmd == "kit":
+        write_kit()
+        return 0
     try:
         book = load(a.shots)
         print(f"{book['title']}: {len(book['shots'])} shots, {sum(s['seconds'] for s in book['shots']):g} seconds, "

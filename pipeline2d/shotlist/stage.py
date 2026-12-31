@@ -10,6 +10,8 @@ three rows of four. Camera: vertical sensor 24 mm, so the lens sets how much hei
 import math
 import re
 
+from . import kit
+
 SIZES = ("wide", "full", "medium", "close", "extreme", "shoulder")
 ANGLES = ("eye", "low", "high", "top", "dutch")
 
@@ -40,6 +42,7 @@ POSES = {
                    ll=(-45, 4), lk=60, rl=(-20, 6), rk=50),
     "fallen": _pose(root=-90, la=(0, 45), le=20, ra=(0, 60), re=30, ll=(-12, 8), lk=20, rl=(0, 14), rk=0),
 }
+POSES.update({k: _pose(**p) for k, (_, p) in kit.POSES.items()})
 
 # The first match in the action decides the first person's pose.
 GUESS = [(k, re.compile(r, re.I)) for k, r in (
@@ -128,13 +131,39 @@ def figure_parts(fig):
                                for x in ends for y in ends for z in ends])
         else:
             low = min([low] + [at(q["m"], 0, y * q["h"] / 2, 0)[1] - q["r"] for y in ends])
-    world = chain(tr(fig["x"], 0, fig["z"]), ry(fig.get("turn", 0)), sc(fig.get("scale") or 1), tr(0, -low, 0))
+    size = fig.get("scale") or 1
+    world = chain(tr(fig["x"], (fig.get("y") or 0) + p.get("up", 0) * size, fig["z"]), ry(fig.get("turn", 0)), sc(size), tr(0, -low, 0))
     return [dict(q, m=mul(world, q["m"])) for q in out], at(mul(world, head), 0, 0, 0)
 
 
 def box_part(b):
     return {"shape": "box", "m": chain(tr(b["x"], b["h"] / 2, b["z"]), ry(b.get("turn", 0))),
             "r": b["w"], "h": b["h"], "d": b["d"]}
+
+
+def item_parts(o):
+    """The parts of one thing from the kit in world space; r, h and d are full width, height and depth."""
+    w = chain(tr(o["x"], o.get("y") or 0, o["z"]), ry(o.get("turn", 0)), rx(o.get("tilt", 0)), sc(o.get("scale") or 1))
+    return [{"shape": q[0], "m": chain(w, tr(q[1], q[2], q[3]), ry(q[8]), rx(q[7]), rz(q[9])), "r": q[4], "h": q[5], "d": q[6],
+             "tone": q[10]} for q in kit.KIT["items"][o["kind"]][3]]
+
+
+def item_colour(o, part):
+    return kit.TONES[part["tone"]] or o.get("colour") or kit.ITEMS[o["kind"]][2]
+
+
+def set_parts(scene):
+    """(part, colour) for every wall and thing of the shot's place."""
+    if not scene["set"]:
+        return []
+    _, _, _, walls, things = kit.KIT["sets"][scene["set"]]
+    move, out = chain(tr(scene["x"], 0, scene["z"]), ry(scene["turn"])), []
+    for x, z, turn, w, h, c in walls:
+        out.append(({"shape": "wall", "m": chain(move, tr(x, h / 2, z), ry(turn)), "r": w, "h": h, "d": 1}, c))
+    for kind, x, z, turn, scale, y in [] if scene["bare"] else things:
+        o = {"kind": kind, "x": x, "y": y, "z": z, "turn": turn, "scale": scale}
+        out += [(dict(q, m=mul(move, q["m"])), item_colour(o, q)) for q in item_parts(o)]
+    return out
 
 
 def default_stage(shot, aspect=1.5):
@@ -173,7 +202,7 @@ def default_stage(shot, aspect=1.5):
     el = {"eye": 2, "low": -22, "high": 32, "top": 82, "dutch": 4}.get(angle, 2)
     return {"cam": {"x": round(aim[0], 3), "y": round(aim[1], 3), "z": round(aim[2], 3), "az": az, "el": el,
                     "dist": round(dist, 3), "lens": lens, "roll": 14 if angle == "dutch" else 0},
-            "figs": figs, "boxes": []}
+            "figs": figs, "boxes": [], "items": []}
 
 
 def camera(c):

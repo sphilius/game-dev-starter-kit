@@ -39,7 +39,23 @@ Only `shots` is required. `tests/ferry.shots.json` is a full example.
 - **who** takes cast ids or names, the main person first.
 - **stage** is the blocking: `cam` (aim point `x y z`, `az`, `el`, `dist`, `lens` in mm, `roll`), `figs` and `boxes`. Leave it out and
   it is worked out from the size, angle, people and action. Metres and degrees, y up.
+- **scene** is the place and light: `set` (35 places, such as `harbour`), `light` (19, such as `moon`), and `x`, `z`, `turn` to move the
+  whole place. On a shot you type yourself, `"place": "harbour", "light": "moon"` does the same.
+- **stage.items** are added things: `kind` (130 animals, vehicles, props, scenery and buildings), `x y z`, `turn`, `tilt`, `scale`, `colour`.
 - **aspect** is the panel's shape on its page. A narrower film widens the lens so the whole panel stays in view.
+
+## The kit: poses, things, places, lights, colours
+
+`kit.py` holds all of it as plain numbers. Edit it, then copy it into the app and run the tests:
+
+```bash
+python -m shotlist kit
+python -m unittest tests.test_shotlist
+```
+
+There are twelve colours on purpose. The tests measure every pair under every light (CIEDE2000) and need a gap of 16 or more, or 20
+among the first six, which are handed out first. The best sets found for 16, 24 and 48 colours had a gap of about 13, 10 and 7.
+That is for normal colour vision; colour blindness was not measured. The app's "True colours" button turns the light off.
 
 ## Changing the stage maths
 

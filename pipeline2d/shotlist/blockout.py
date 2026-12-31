@@ -17,6 +17,7 @@ import bpy
 from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from shotlist import kit  # noqa: E402
 from shotlist import shots as sl  # noqa: E402
 from shotlist import stage as st  # noqa: E402
 
@@ -29,9 +30,25 @@ def mesh_for(q, cache):
         return cache[key]
     import bmesh
     bm = bmesh.new()
-    if q["shape"] == "box":
-        bmesh.ops.create_cube(bm, size=1)
-        bmesh.ops.scale(bm, vec=(q["r"], q["h"], q["d"]), verts=bm.verts)
+    size = (q["r"], q["h"], q["d"] or 1)
+    if q["shape"] in ("box", "egg", "cyl", "cone", "wedge", "wall"):
+        if q["shape"] == "box":
+            bmesh.ops.create_cube(bm, size=1)
+        elif q["shape"] == "egg":
+            bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=.5)
+        elif q["shape"] in ("cyl", "cone"):  # Blender's stand along z, the stage's along y
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=.5, radius2=.5 if q["shape"] == "cyl" else 0, depth=1)
+            bmesh.ops.rotate(bm, matrix=Matrix.Rotation(-math.pi / 2, 3, "X"), verts=bm.verts)
+        elif q["shape"] == "wall":
+            bm.faces.new([bm.verts.new(v) for v in ((-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0))])
+        else:
+            a, b, c, d, e, f = (bm.verts.new(v) for v in ((-.5, -.5, .5), (.5, -.5, .5), (0, .5, .5), (-.5, -.5, -.5), (.5, -.5, -.5), (0, .5, -.5)))
+            for face in ((a, b, c), (e, d, f), (a, c, f, d), (b, e, f, c), (a, d, e, b)):
+                bm.faces.new(face)
+        bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+        if q["shape"] == "egg":
+            for f in bm.faces:
+                f.smooth = True
     else:  # a ball, pulled apart along y for a capsule
         bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=q["r"])
         bmesh.ops.rotate(bm, matrix=Matrix.Rotation(math.pi / 2, 3, "X"), verts=bm.verts)
@@ -53,6 +70,12 @@ def colour(hexcode):
     return (*lin, 1)
 
 
+def lit(hexcode, light):
+    """A colour under one of the kit's lights. Workbench has no lamps, so the light is mixed into the paint."""
+    land = kit.light_on(light)[1]
+    return (*(min(1, a * b) for a, b in zip(kit.linear(hexcode), land)), 1)
+
+
 def build(book, size, fps):
     scene = bpy.context.scene
     for ob in list(bpy.data.objects):
@@ -63,22 +86,30 @@ def build(book, size, fps):
     r.image_settings.file_format = "PNG"
     sh = scene.display.shading
     sh.light, sh.color_type, sh.show_object_outline, sh.show_cavity = "STUDIO", "OBJECT", True, True
+    sh.show_backface_culling = True  # a camera outside a room looks in through its walls
     scene.world = scene.world or bpy.data.worlds.new("sky")
-    scene.world.color = (.8, .9, .93)
     scene.view_settings.view_transform = "Standard"
     floor = bpy.data.meshes.new("floor")
     floor.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)])
-    ob = bpy.data.objects.new("floor", floor)
-    ob.color = (.62, .76, .8, 1)
-    scene.collection.objects.link(ob)
     cast, cache, out = {c["id"]: c for c in book["cast"]}, {}, []
     for i, (shot, (a, b)) in enumerate(zip(book["shots"], sl.frames(book, fps))):
         name = f"{i + 1:02}-{shot['id']}"
         col = bpy.data.collections.new(name)
         scene.collection.children.link(col)
-        parts = [(q, colour(cast[f["who"]]["colour"]) if f["who"] in cast else (.6, .65, .67, 1), cast.get(f["who"], {}).get("name", "extra"))
+        place, light = shot["scene"], shot["scene"]["light"]
+        ob = bpy.data.objects.new(f"{name} floor", floor)
+        ob.color = lit(kit.SETS[place["set"]][2], light) if place["set"] else (.62, .76, .8, 1) if light == "plain" else lit("#c4d5da", light)
+        col.objects.link(ob)
+        scene.world.color = colour(kit.LIGHTS[light][2])[:3]
+        scene.world.keyframe_insert("color", frame=a)
+        parts = [(q, lit(cast[f["who"]]["colour"] if f["who"] in cast else f.get("colour") or "#c9d3d6", light), cast.get(f["who"], {}).get("name", "extra"))
                  for f in shot["stage"]["figs"] for q in st.figure_parts(f)[0]]
-        parts += [(st.box_part(q), (.78, .82, .84, 1), "box") for q in shot["stage"]["boxes"]]
+        parts += [(st.box_part(q), lit(q.get("colour") or "#dfe7ea", light), "box") for q in shot["stage"]["boxes"]]
+        parts += [(q, colour(c) if q.get("tone") == kit.GLOW else lit(c, light), "place") for q, c in st.set_parts(place)]
+        for o in shot["stage"]["items"]:
+            for q in st.item_parts(o):
+                c = st.item_colour(o, q)
+                parts.append((q, colour(c) if q["tone"] == kit.GLOW else lit(c, light), kit.ITEMS[o["kind"]][0]))
         for q, rgba, label in parts:
             ob = bpy.data.objects.new(f"{name} {label}", mesh_for(q, cache))
             ob.matrix_world = UP @ Matrix((q["m"][:4], q["m"][4:8], q["m"][8:], (0, 0, 0, 1)))
@@ -100,6 +131,11 @@ def build(book, size, fps):
                 o.keyframe_insert("hide_render", frame=f)
                 o.keyframe_insert("hide_viewport", frame=f)
         out.append((name, ob, a, b))
+    for action in bpy.data.actions:  # the sky changes on the cut, not across the shot
+        for curve in getattr(action, "fcurves", []):
+            if curve.data_path == "color":
+                for key in curve.keyframe_points:
+                    key.interpolation = "CONSTANT"
     scene.frame_start, scene.frame_end = 0, out[-1][3] - 1
     return out
 
