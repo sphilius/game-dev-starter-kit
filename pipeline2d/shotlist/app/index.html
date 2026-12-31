@@ -52,7 +52,7 @@ dialog::backdrop{background:#0009}dialog>div{padding:16px;display:grid;gap:14px}
 @media(min-width:860px){.split{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.hero{grid-template-columns:1fr 1.1fr;align-items:center}dialog{margin:auto}
 body{grid-template-rows:auto auto minmax(0,1fr)}header{grid-row:1;border-bottom:0}nav{grid-row:2;border:0;border-bottom:3px solid var(--line);padding:0 12px;grid-template-columns:repeat(5,130px)}nav button{min-height:44px}main{grid-row:3}#toast{bottom:20px}}
 </style></head><body>
-<header><select id="book" aria-label="Book"></select><button data-a="newBook">New</button><span id="state" role="status">Opening</span></header>
+<header><select id="book" aria-label="Book"></select><button data-a="fresh">New</button><span id="state" role="status">Opening</span></header>
 <main><section id="v"></section></main>
 <nav id="nav"></nav>
 <dialog id="dlg"></dialog>
@@ -161,7 +161,7 @@ const PRICES={picture:.07,video:.07,tries:2,videoShare:0,target:30,ceiling:100};
 const cleanBook=b=>({title:str(b.title,200)||'Untitled',style:str(b.style,1500),script:str(b.script,60000),cast:cleanCast(b.cast),format:pick(b.format,FORMATS,'page'),rows:num(b.rows,1,6,3)|0,prices:Object.fromEntries(Object.entries(PRICES).map(([k,d])=>[k,num(b.prices?.[k],0,1e4,d)])),made:num(b.made,0,1e15,Date.now())});
 
 /* ---------- state and saving ---------- */
-let db=null,assets=null,sample=null,saver=null,books={},cur='',book=null,panels=[],tab='script',sel='',stop=null,undo=[],off=null,busy='';
+let db=null,assets=null,sample=null,saver=null,books={},cur='',book=null,panels=[],tab='script',sel='',stop=null,undo=[],off=null,busy='',fresh=false; // fresh: the start screen is open over a book
 const TABS={script:'Script',panels:'Panels',stage:'Stage',page:'Pages',cost:'Cost'};
 const state=(t)=>{$('#state').textContent=t},jobs=new Map();
 function save(path,data){ // one write at a time per document, newest wins
@@ -190,7 +190,7 @@ let dragging=false,stale=false;
 const soft=()=>{if(typing()||$('#dlg').open){stale=true;return}stale=false;draw()};
 addEventListener('focusout',()=>setTimeout(()=>stale&&soft(),50));
 function open(id){
- off?.();off=null;cur=id;book=books[id]?cleanBook(books[id]):null;panels=[];sel='';undo=[];try{localStorage.setItem('ps-book',id)}catch{}
+ off?.();off=null;fresh=false;cur=id;book=books[id]?cleanBook(books[id]):null;panels=[];sel='';undo=[];try{localStorage.setItem('ps-book',id)}catch{}
  if(db&&id)off=db.collection('books/'+id+'/panels').onSnapshot(s=>{
   const mine=new Map(panels.map(p=>[p.id,p])),was=JSON.stringify(panels);
   panels=s.docs.map(d=>{const path='books/'+id+'/panels/'+d.id;return jobs.has(path)&&mine.has(d.id)?mine.get(d.id):cleanPanel({...d.data(),id:d.id},book?.cast||[])}).filter(p=>!(jobs.has('books/'+id+'/panels/'+p.id)&&!mine.has(p.id)));
@@ -353,16 +353,16 @@ panels:()=>panels.length?`<div class="row" style="justify-content:space-between;
 stage:()=>{if(!panels.length)return need();let i=panels.findIndex(p=>p.id===sel);if(i<0)i=Math.max(0,panels.findIndex(p=>p.who.length));const p=panels[i];sel=p.id;return`<div class="row" style="margin-bottom:10px"><button data-a="step" data-v="-1"${i?'':' disabled'}>Back</button><b class="tag">Panel ${i+1} of ${panels.length}</b><button data-a="step" data-v="1"${i<panels.length-1?'':' disabled'}>Next</button></div><p>${esc(p.action)}</p><div class="split"><div><div id="view3d" tabindex="0" aria-label="3D stage"></div><p class="dim" style="margin-top:8px"><small id="help"></small></p></div><div class="stack"><div class="scroll" id="things"></div><div id="knobs" class="stack"></div><div class="row"><button data-a="undo">Undo</button><button data-a="reset">Reset stage</button><button data-a="saveStage"${saver?'':' hidden'}>Save blocking picture</button></div></div></div>`},
 page:()=>{if(!panels.length)return need();const{pages}=layout();return`<div class="row" style="align-items:end;margin-bottom:8px"><label style="flex:1 1 200px">Format<select id="format" data-b="format">${opt(FORMATS,book.format)}</select></label><label style="flex:0 1 120px">Rows a page<select id="rows" data-b="rows">${[1,2,3,4,5,6].map(n=>`<option${n===book.rows?' selected':''}>${n}</option>`).join('')}</select></label><button data-a="undo"${undo.length?'':' disabled'}>Undo</button></div><p class="dim">Drag a balloon to move it. Drag its red dot to aim the tail. The dots are left out of saved pages.</p><div id="pages">${pages.map((_,i)=>`<figure><figcaption>Page ${i+1}<button data-a="savePage" data-v="${i}"${saver?'':' hidden'}>Save PNG</button></figcaption><canvas role="img" aria-label="Page ${i+1}"></canvas></figure>`).join('')}</div>`},
 cost:()=>{const q=book.prices,n=panels.filter(p=>!p.art).length,sec=panels.reduce((s,p)=>s+p.seconds,0),a=n*q.tries*q.picture,v=sec*q.videoShare/100*q.tries*q.video,t=a+v,top=Math.max(q.ceiling,t)||1,$$=x=>'$'+x.toFixed(2),bar=(l,x,o)=>`<div>${l}, ${$$(x)}<i${o?' class="over"':''} style="width:${Math.max(.6,x/top*100)}%"></i></div>`;return`<div class="split"><div><h2>To finish this book</h2><div class="big">${$$(t)}</div><div class="bars">${bar('This book',t,t>q.target)}${bar('Monthly target',q.target)}${bar('Monthly ceiling',q.ceiling)}</div><p>${n} of ${panels.length} panels still need a picture. The shots run ${sec.toFixed(0)} seconds, with ${panels.reduce((s,p)=>s+p.lines.filter(l=>l.kind!=='sound').reduce((a,l)=>a+l.text.length,0),0)} letters of dialogue to voice.</p><p class="dim">An estimate, not a bill. This page never buys anything: you make pictures in another tool and attach them here.</p></div><div class="stack"><h3>What it assumes</h3>${[['picture','Price of one picture, $',.01],['tries','Tries for each one',1],['videoShare','Share of the shots turned into video, %',5],['video','Price of a second of video, $',.01],['target','Monthly target, $',5],['ceiling','Monthly ceiling, $',10]].map(([k,l,s])=>`<label>${l}<input id="pr-${k}" type="number" inputmode="decimal" min="0" step="${s}" data-p="${k}" value="${q[k]}"></label>`).join('')}<small class="dim">Starting prices: Nano Banana 3 at 2K cost $0.06 to $0.08 a picture and Gemini Omni at 720p $0.07 a second in this studio's own runs, December 2026.</small></div></div>`}};
-function empty(){return`<div class="hero"><div><h2>From script to finished page</h2><p>Paste a scene and get panels, each already blocked in 3D. Pose the figures, move the camera, drop in finished art, then letter the page.</p><div class="row"><button class="go" data-a="newBook">Start a book</button><button data-a="example">Open the example</button><button data-a="load">Open a shot list</button></div></div><svg viewBox="0 0 520 330" role="img" aria-label="A comic page: a figure runs toward a ferry dock, then points at the water"><g stroke="#121314" stroke-width="6" stroke-linejoin="round"><path fill="#fff" d="M4 4h512v322H4z"/><path fill="#0f4c5c" d="M22 22h476v130H22z"/><path fill="#ffd23e" stroke="none" d="M396 40l-62 109h132z" opacity=".85"/><path d="M396 149V44h-26" fill="none"/><path fill="#d90f4a" d="M176 62c18-6 34 6 34 24l10 34-26 4-8 25h-14l8-34-22 14-8-12 20-20z"/><circle cx="196" cy="50" r="13" fill="#f2c9a5"/><path d="M22 149h476" /><path fill="#86dcef" d="M22 170h226v138H22zM266 170h232v138H266z"/><path fill="#37a6c4" d="M80 308c0-60 10-84 46-84s46 24 46 84z"/><circle cx="126" cy="206" r="20" fill="#f2c9a5"/><path fill="#121314" d="M84 200h84l-18-10-6-16h-36l-6 16z"/><path fill="#fff" d="M300 188h128c14 0 22 8 22 20s-8 20-22 20h-20l-26 26 4-26h-86c-14 0-22-8-22-20s8-20 22-20z"/></g><g fill="#121314"><rect x="304" y="203" width="112" height="6"/><rect x="304" y="214" width="74" height="6"/></g></svg></div>`}
+function empty(){return`<div class="hero"><div><h2>From script to finished page</h2><p>Paste a scene and get panels, each already blocked in 3D. Pose the figures, move the camera, drop in finished art, then letter the page.</p><div class="row"><button class="go" data-a="newBook">Start a book</button><button data-a="example">Open the example</button><button data-a="load">Open a shot list</button></div>${book?`<div class="row"><button data-a="tab" data-v="${tab}">Back to ${esc(book.title)}</button></div>`:''}</div><svg viewBox="0 0 520 330" role="img" aria-label="A comic page: a figure runs toward a ferry dock, then points at the water"><g stroke="#121314" stroke-width="6" stroke-linejoin="round"><path fill="#fff" d="M4 4h512v322H4z"/><path fill="#0f4c5c" d="M22 22h476v130H22z"/><path fill="#ffd23e" stroke="none" d="M396 40l-62 109h132z" opacity=".85"/><path d="M396 149V44h-26" fill="none"/><path fill="#d90f4a" d="M176 62c18-6 34 6 34 24l10 34-26 4-8 25h-14l8-34-22 14-8-12 20-20z"/><circle cx="196" cy="50" r="13" fill="#f2c9a5"/><path d="M22 149h476" /><path fill="#86dcef" d="M22 170h226v138H22zM266 170h232v138H266z"/><path fill="#37a6c4" d="M80 308c0-60 10-84 46-84s46 24 46 84z"/><circle cx="126" cy="206" r="20" fill="#f2c9a5"/><path fill="#121314" d="M84 200h84l-18-10-6-16h-36l-6 16z"/><path fill="#fff" d="M300 188h128c14 0 22 8 22 20s-8 20-22 20h-20l-26 26 4-26h-86c-14 0-22-8-22-20s8-20 22-20z"/></g><g fill="#121314"><rect x="304" y="203" width="112" height="6"/><rect x="304" y="214" width="74" height="6"/></g></svg></div>`}
 function draw(){
- $('#book').innerHTML=Object.entries(books).sort((a,b)=>b[1].made-a[1].made).map(([k,b])=>`<option value="${k}"${k===cur?' selected':''}>${esc(b.title)}</option>`).join('')||'<option>Panel Studio</option>';$('#book').disabled=!book;
- $('#nav').hidden=!book;$('#nav').innerHTML=Object.entries(TABS).map(([k,n])=>`<button data-a="tab" data-v="${k}"${k===tab?' aria-current="page"':''}>${n}</button>`).join('');
- const v=$('#v');stageEnd();if(!book){v.innerHTML=ready?empty():'<p>Opening your books.</p>';return}
+ $('#book').innerHTML=(book&&fresh?'<option value="" selected>New book</option>':'')+Object.entries(books).sort((a,b)=>b[1].made-a[1].made).map(([k,b])=>`<option value="${k}"${k===cur&&!fresh?' selected':''}>${esc(b.title)}</option>`).join('')||'<option>Panel Studio</option>';$('#book').disabled=!book;
+ $('#nav').hidden=!book||fresh;$('#nav').innerHTML=Object.entries(TABS).map(([k,n])=>`<button data-a="tab" data-v="${k}"${k===tab?' aria-current="page"':''}>${n}</button>`).join('');
+ const v=$('#v');stageEnd();if(!book||fresh){v.innerHTML=ready?empty():'<p>Opening your books.</p>';return}
  v.innerHTML=V[tab]();
  if(tab==='panels')document.querySelectorAll('img[data-t]').forEach(im=>{const p=panels.find(p=>p.id===im.dataset.t),a=p.art&&picture(p.art);if(a)im.src=a.src;else{const c=thumb(p,1.5,480);if(c)im.src=c.toDataURL('image/jpeg',.85)}});
  if(tab==='stage')stageStart();if(tab==='page'){paintPages();wirePages()}
 }
-function go(t){tab=t;draw();$('main').scrollTop=0;try{history.replaceState(null,'','#'+t)}catch{}}
+function go(t){fresh=false;tab=t;draw();$('main').scrollTop=0;try{history.replaceState(null,'','#'+t)}catch{}}
 
 /* ---------- stage view ---------- */
 let S=null,lastOn=[];
@@ -422,7 +422,7 @@ async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}cat
 let editing='';
 const A={
  tab:v=>go(v),undo:back,close:()=>$('#dlg').close(),stop:()=>stop?.abort(),
- newBook:()=>{create({title:'Untitled'});go('script');$('#title')?.select()},example:()=>{create(SAMPLE,SAMPLE.panels);go('panels')},
+ fresh:()=>{fresh=true;draw();$('main').scrollTop=0},newBook:()=>{create({title:'Untitled'});go('script');$('#title')?.select()},example:()=>{const k=Object.keys(books).find(k=>books[k].title===SAMPLE.title);k?open(k):create(SAMPLE,SAMPLE.panels);go('panels')},
  delBook:()=>{const d=$('#dlg');d.innerHTML=`<div class="bar"><h3>Delete this book?</h3><button data-a="close">Keep it</button></div><div><p>${esc(book.title)} and its ${panels.length} panels will be gone for good.</p><div><button class="go" data-a="delYes">Delete</button></div></div>`;d.showModal()},
  delYes:()=>{panels.forEach(p=>save('books/'+cur+'/panels/'+p.id,null));save('books/'+cur,null);delete books[cur];$('#dlg').close();open(Object.keys(books)[0]||'')},
  break:breakDown,plain:()=>{book.script.trim()?take(splitPlain(book.script)):toast('Paste a script first')},
@@ -460,7 +460,7 @@ addEventListener('input',e=>{
  else if(d.l){once(t.id);const p=panels.find(p=>p.id===sel);p.lines[+d.l][d.k]=t.value;savePanel(p)}
  else if(d.s){const o=S.on==='cam'?S.st.cam:[...S.st.figs,...S.st.boxes].find(o=>o.id===S.on);o[d.s]=t.type==='range'?+t.value:t.value;if(t.type==='range')t.previousElementSibling.textContent=t.value+d.u;show()}
 });
-addEventListener('change',e=>{const t=e.target;if(t.id==='book')open(t.value);else if(t.dataset.s){keep();if(t.dataset.s==='who')knobs()}else if(t.dataset.p)draw()});
+addEventListener('change',e=>{const t=e.target;if(t.id==='book'){if(t.value)open(t.value)}else if(t.dataset.s){keep();if(t.dataset.s==='who')knobs()}else if(t.dataset.p)draw()});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS[h]&&h!==tab)go(h)});
 
 /* ---------- start ---------- */
@@ -481,7 +481,7 @@ async function start(was={}){
 }
 self.claude?.hot?.snapshot?.(()=>({tab,cur,sel}));
 const lib=document.createElement('script');lib.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';lib.onload=()=>{thumbs.clear();soft()};lib.onerror=()=>toast('The 3D stage could not load');document.body.append(lib);
-document.fonts?.load('700 20px "Comic Neue"').then(()=>tab==='page'&&book&&paintPages());
+document.fonts?.load('700 20px "Comic Neue"').then(()=>tab==='page'&&book&&!fresh&&paintPages());
 self.claude?.hot?.ready?self.claude.hot.ready(start):start(self.claude?.hot?.data);
 self.PanelStudio={figureParts,defaultStage,camera,project,cleanPanel,cleanCast,splitPlain,POSES,SAMPLE,shots:()=>shots(),prompts:()=>panels.map(promptFor)};
 }
